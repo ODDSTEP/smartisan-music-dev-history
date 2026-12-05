@@ -122,7 +122,8 @@ class V140ContractTest {
         val gradle = File("build.gradle.kts").readText()
         val vn = Regex("versionName\\s*=\\s*\"([^\"]+)\"").find(gradle)!!.groupValues[1]
         val vc = Regex("versionCode\\s*=\\s*(\\d+)").find(gradle)!!.groupValues[1].toInt()
-        assertTrue("versionName 须为 1.4.x 形式，当前=$vn", vn.matches(Regex("1\\.4\\.\\d+")))
+        // [V170] 用户要求升到 1.5.0：格式校验改为语义化版本 1.x.y，不再锁死 1.4.x。
+        assertTrue("versionName 须为 1.x.y 语义化版本，当前=$vn", vn.matches(Regex("1\\.\\d+\\.\\d+")))
         assertTrue("versionCode 须 >= 100（1.4.24 起基线），当前 vc=$vc", vc >= 100)
     }
 
