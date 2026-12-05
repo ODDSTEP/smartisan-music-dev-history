@@ -255,7 +255,10 @@ internal fun TrackInfoOverlay(
                     .orCached(cachedSpec?.bitrateBps ?: 0)
             Column(
                 Modifier.fillMaxWidth()
-                    .cardTextureMonet(R.drawable.menu_dialog_background)
+                    // [V171·对齐标准] 用户指定「设置-均衡器-播放速度」弹窗为标准：
+                // 弹窗白底(revone_global_dialog_shape_background) + 输入框灰底(edit_text_bg)。
+                // 旧版用 menu_dialog_background（灰）+ search_field（白），恰好反了，输入框看不清。
+                .cardTextureMonet(R.drawable.revone_global_dialog_shape_background)
                     .padding(horizontal = dimensionResource(R.dimen.menu_dialog_horizontal_distance))
                     .padding(top = 10.dp, bottom = 18.dp),
             ) {
@@ -822,7 +825,7 @@ private fun TagEditField(
         )
         Box(
             Modifier.weight(1f).heightIn(min = 34.dp).smartisanPainterBackground(
-                rememberSmartisanDrawablePainter(R.drawable.search_field)
+                rememberSmartisanDrawablePainter(R.drawable.edit_text_bg)
             ).padding(horizontal = 10.dp, vertical = 8.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
