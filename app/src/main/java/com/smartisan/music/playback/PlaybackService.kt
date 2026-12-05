@@ -864,7 +864,12 @@ class PlaybackService : MediaLibraryService() {
                 playbackLoadControl?.relaxedForTranscode = false
             } else {
                 serviceScope.launch(Dispatchers.IO) {
-                    val needs = runCatching {
+                    // [V170·借鉴 BASS_CONFIG_NET_PREBUF 的思路] 在线 http(s) 流同样放宽缓冲：
+                    // 网络抖动比本地文件大得多，normal 档的起播阈值偏紧，弱网易卡顿/看门狗误判。
+                    // 我们只借「提前多缓一点」这个策略，不引入 BASS 的 URL 流（它无法注入 Referer，
+                    // 用了反而丢掉我们的请求头注入优势）。
+                    val isRemote = transitionUri.scheme == "http" || transitionUri.scheme == "https"
+                    val needs = isRemote || runCatching {
                         ApeTranscoder.needsTranscode(this@PlaybackService, transitionUri)
                     }.getOrDefault(false)
                     withContext(Dispatchers.Main.immediate) {
@@ -879,7 +884,8 @@ class PlaybackService : MediaLibraryService() {
                         if (needs) {
                             AppLog.i(
                                 "Player",
-                                "需转码曲目：临时放宽缓冲阈值，避免后台/独占下 10s 无进度(1003)",
+                                if (isRemote) "在线流：放宽缓冲阈值（弱网抗抖动，借鉴 BASS 预缓冲策略）"
+                                else "需转码曲目：临时放宽缓冲阈值，避免后台/独占下 10s 无进度(1003)",
                             )
                         }
                     }
