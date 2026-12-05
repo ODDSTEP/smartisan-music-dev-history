@@ -66,20 +66,13 @@ internal fun OnlineTitleBar(
 /** 分组标题：复用歌曲页首字母分隔栏视觉（灰底 + 莫奈容器色 + 左内边距）。 */
 @Composable
 internal fun OnlineSectionHeader(title: String) {
-    val container = monetSurfaceContainer()
-    // [V161·列表式UI] 图1"小标题没有标题栏"根因：旧代码无莫奈时 else 直接 Modifier（无背景），
-    // 而图2「更多」页的 MoreSectionHeader 无莫奈时回退 smartlist_header_bg 灰底。
-    // 这里完全对齐：标题栏必有背景（莫奈容器色 or 原厂灰底）、固定 26dp、13.5sp、左内边距。
+    // [V171·固定样式] 用户要求分组标题必须像「更多页小标题/歌曲页字母栏」一样固定：
+    // 固定高度 26dp、固定背景 smartlist_header_bg 灰条、固定字号 13.5sp、固定文字色。
+    // 旧实现走莫奈容器色，容器色与页面背景接近时整条标题"消失"，看起来没按列表样式走。
     Box(
         Modifier.fillMaxWidth().height(26.dp)
-            .then(
-                if (container != null) {
-                    Modifier.background(container)
-                } else {
-                    Modifier.smartisanPainterBackground(
-                        rememberSmartisanDrawablePainter(R.drawable.smartlist_header_bg)
-                    )
-                }
+            .smartisanPainterBackground(
+                rememberSmartisanDrawablePainter(R.drawable.smartlist_header_bg)
             )
             .padding(start = dimensionResource(R.dimen.listview_items_margin_left)),
         contentAlignment = Alignment.CenterStart,
@@ -87,7 +80,7 @@ internal fun OnlineSectionHeader(title: String) {
         BasicText(
             title,
             style = TextStyle(
-                color = monetSeparatorLetterColor(container) ?: colorResource(R.color.title_text_color),
+                color = colorResource(R.color.title_text_color),
                 fontSize = 13.5.sp,
                 platformStyle = PlatformTextStyle(includeFontPadding = true),
             ),
