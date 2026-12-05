@@ -42,6 +42,17 @@ class BiliSource(private val context: Context) : OnlineSource {
         private const val API = "https://api.bilibili.com"
         private const val PASSPORT = "https://passport.bilibili.com"
         private const val REFERER = "https://www.bilibili.com"
+
+        /**
+         * [V169·403 根治] B站 CDN（upos-*）对 DASH 音频流做 **UA 白名单**校验：
+         * 实测（2026-12-06，日志 BV1jSudzfEAV 等 5 首真实曲目）——
+         *  · 仅 Android UA（旧 DEFAULT_UA）→ 403，6 个 CDN 节点全拒，带 Cookie/Origin/Range 也 403；
+         *  · 桌面 Chrome UA + 视频页 Referer → 200/206，5 首 ×3 次全部成功。
+         * 旧实现 v1.4.52→v1.4.56 反复加 Cookie/Origin/备用节点/退避重试全无效，方向错在 UA。
+         * 只在「取流 + 下载流」用桌面 UA；API（view/playurl/搜索）仍用 Android UA，避免动已调通的风控面。
+         */
+        private const val DESKTOP_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         private const val CRED_KEY = "bili_cred"
 
         // [V157·412根治] B站 WAF 要求访客指纹 Cookie（buvid3/buvid4），缺失直接回 HTTP 412。
@@ -530,9 +541,11 @@ class BiliSource(private val context: Context) : OnlineSource {
             track.copy(
                 streamUrl = url,
                 backupStreamUrls = backups,
+                streamMime = mime,
                 headers = listOf(
                     "Referer: $videoReferer",
-                    "User-Agent: ${OnlineHttpClient.DEFAULT_UA}",
+                    // [V169·403 根治] 必用桌面 UA：Android UA 被 upos CDN 全节点 403（实测见 DESKTOP_UA）
+                    "User-Agent: $DESKTOP_UA",
                     "Cookie: ${requestCookie()}",
                     "Origin: $REFERER",
                 ),
