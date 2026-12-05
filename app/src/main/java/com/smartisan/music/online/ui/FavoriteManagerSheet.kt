@@ -64,7 +64,10 @@ internal fun FavoriteManagerSheet(
     var collections by remember { mutableStateOf<List<OnlineCollection>>(emptyList()) }
     var checked by remember { mutableStateOf<Set<String>>(emptySet()) }
     var original by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var message by remember { mutableStateOf("加载中…") }
+    var message by remember { mutableStateOf("") }
+    // [V170] 内容就绪再出现：旧实现先用「加载中…」的矮面板弹出，playlists/favoriteState
+    // 两个请求回来后列表长出，面板二次跳高 —— 用户看到的「弹出后又自己变一下」即此。
+    var ready by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
 
     LaunchedEffect(track.id) {
@@ -80,7 +83,10 @@ internal fun FavoriteManagerSheet(
             }
             is OnlineResult.Error -> message = "查询收藏状态失败：${r.reason}"
         }
+        ready = true
     }
+
+    if (!ready) return
 
     // 勾选判定做双口径交集：collection.id 命中，或收藏状态里任一已知 id 命中。
     // FavoriteState 现在同时收 mlid + media_id（见 BiliSource.favoriteState V156），
