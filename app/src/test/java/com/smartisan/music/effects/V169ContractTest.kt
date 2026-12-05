@@ -58,16 +58,15 @@ class V169ContractTest {
     }
 
     @Test
-    fun `支付跳转须用官方协议并声明包可见性`() {
-        // 微信：外部 App 无法直接拉起 wxp://，改为复制链接（官方明确不支持）
-        assertTrue("微信须改为复制链接", sponsor.contains("copyWechatPayLink"))
-        assertTrue("须复制 wxp 链接", sponsor.contains("WECHAT_PAY_URL"))
-        // 支付宝：官方 saId=10000007 + qrcode 参数
-        assertTrue("支付宝须用 alipays 扫一扫协议", sponsor.contains("alipays://platformapi/startapp?saId=10000007&qrcode="))
-        // Manifest 包可见性
+    fun `支付入口须保存收款码并给出可扫码路径`() {
+        // [V170] 取代 V169 的「拉起收款页」方案：个人收款码在第三方 App 里唯一 100% 可用的是
+        // 存图 → 对方用微信/支付宝「扫一扫 → 相册」。不再猜协议、不再依赖白名单。
+        assertTrue("须有保存收款码到相册", sponsor.contains("saveQrToGallery"))
+        assertTrue("须提示扫一扫-相册识别", sponsor.contains("扫一扫"))
+        assertTrue("不得把用户带到收款方界面", !sponsor.contains("openAlipayPayment"))
+        assertTrue("不得再依赖复制链接", !sponsor.contains("copyWechatPayLink"))
         assertTrue("Manifest 须声明 queries", manifest.contains("<queries>"))
         assertTrue("须声明微信包", manifest.contains("com.tencent.mm"))
         assertTrue("须声明支付宝包", manifest.contains("com.eg.android.AlipayGphone"))
-        assertTrue("须声明 alipays scheme", manifest.contains("android:scheme=\"alipays\""))
     }
 }
