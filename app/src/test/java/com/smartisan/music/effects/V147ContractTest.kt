@@ -71,7 +71,7 @@ class V147ContractTest {
     fun `平台页列表UI与收藏夹管理`() {
         val page = read("online/ui/OnlinePlatformPage.kt")
         assertTrue("打开即拉收藏夹列表", page.contains("source.playlists(0)"))
-        assertTrue("有排序栏", page.contains("collectionOrders"))
+        assertFalse("收藏夹页不得有排序栏（V171 用户要求整行去掉）", page.contains("collectionOrders"))
         assertTrue("有编辑收藏夹入口", page.contains("editingCollection"))
         assertFalse("平台页不得再放登录行", page.contains("未登录 · 点击登录"))
         val detail = read("online/ui/CollectionDetailPage.kt")
