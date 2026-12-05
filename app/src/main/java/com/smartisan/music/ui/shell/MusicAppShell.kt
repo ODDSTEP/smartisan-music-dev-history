@@ -882,12 +882,8 @@ private fun MusicAppShellContent(
     val bottomNavigationHeight =
         dimensionResource(R.dimen.realtabcontent_margin_bottom) +
             WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val realTabContentBottomMargin =
-        if (playbackBarComposed) {
-            bottomNavigationHeight
-        } else {
-            bottomNavigationHeight
-        }
+    // [审计整改·阶段一#5] 旧 if/else 两分支同值，简化为直接赋值（行为不变）。
+    val realTabContentBottomMargin = bottomNavigationHeight
     val playbackBarOverlayHeight = if (playbackBarComposed) playbackBarHeight else 0.dp
     val hideBottomChrome = currentDestination == MusicDestination.More && moreSettingsPageActive
 
