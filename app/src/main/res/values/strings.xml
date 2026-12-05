@@ -136,16 +136,15 @@
     <string name="sponsor_stat_active_days">实际开发天数</string>
     <string name="sponsor_stat_code_lines">行代码</string>
     <string name="sponsor_stat_versions">个版本迭代</string>
-    <string name="sponsor_stat_fixes">轮修复与改进</string>
+    <string name="sponsor_stat_fixes">轮集中打磨（近期）</string>
     <string name="sponsor_stat_messages">条需求沟通</string>
-    <string name="sponsor_stats_source">数据来源：《研发数据可视化报告》可复现统计；代码行数、版本数、修复轮次为本地源码与台账实测。数字反映投入强度，不等于质量。</string>
-    <string name="sponsor_channels_title">赞助渠道</string>
+    <string name="sponsor_stats_source">数据来源：《研发数据可视化报告》可复现统计。版本数取 Android versionCode（每次发版 +1）；「近期集中打磨」指 V155–V169 这一段连续整改，两者不是同一口径。数字反映投入，不等于质量。</string>
     <string name="sponsor_wechat">微信支付</string>
     <string name="sponsor_alipay">支付宝</string>
-    <string name="sponsor_qr_tip">点击二维码看大图，用微信/支付宝扫一扫转账</string>
+    <string name="sponsor_qr_tip">点二维码看大图；或存进相册，用「扫一扫 → 相册」选这张图</string>
     <string name="sponsor_qr_desc">收款二维码</string>
-    <string name="sponsor_open_wechat">复制微信收款链接（再用微信打开/扫码）›</string>
-    <string name="sponsor_open_alipay">打开支付宝收款页 ›</string>
+    <string name="sponsor_open_wechat">保存微信收款码到相册 ›</string>
+    <string name="sponsor_open_alipay">保存支付宝收款码到相册 ›</string>
     <string name="select_action">选择操作</string>
     <string name="cancel">取消</string>
     <string name="not_set">未设置</string>
@@ -503,4 +502,10 @@
     <string name="online_view_uploader">查看UP主</string>
     <string name="online_search_in_collection">搜索本收藏夹</string>
 
+    <string name="log_record_enabled">记录运行日志</string>
+    <string name="log_record_summary">默认开启。关闭后不再写入日志文件，可省空间；需要反馈问题时请先打开</string>
+    <string name="sponsor_hide_forever">不再显示这个页面</string>
+    <string name="sponsor_hide_confirm">关闭后「支持开发者」入口会从设置里隐藏，以后不会再出现。确定关闭吗？</string>
+    <string name="contact_developer">联系开发者</string>
+    <string name="contact_developer_summary">前往开发者的酷安主页</string>
 </resources>
