@@ -3,6 +3,8 @@ package com.smartisan.music.ui.playlist
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -98,9 +100,12 @@ internal fun PlaylistNameDialogOverlay(
                     Row(
                         Modifier.fillMaxWidth()
                             .height(40.dp)
-                            .smartisanPainterBackground(
-                                rememberSmartisanDrawablePainter(R.drawable.edit_text_bg)
-                            ),
+                            .smartisanPainterBackground(rememberSmartisanDrawablePainter(R.drawable.edit_text_bg))
+                                .border(
+                                    1.dp,
+                                    colorResource(R.color.setting_item_summary_text_color).copy(alpha = 0.25f),
+                                    RoundedCornerShape(4.dp),
+                                ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         BasicTextField(
