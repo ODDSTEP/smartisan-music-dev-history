@@ -25,6 +25,9 @@ data class OnlineTrack(
     /** 播放该曲目需要的 HTTP 请求头（B站需要 Referer）。
      * 形如 ["Referer: https://www.bilibili.com", "User-Agent: ..."]。 */
     val headers: List<String> = emptyList(),
+    /** [V169] 流 MIME（如 audio/mp4 / audio/flac）。用于判断能否直接交 Media3 流播：
+     * m4a/mp4(AAC) 由 Media3 渐进式解析器直接吃 http 流；flac 容器保守走缓存下载路径。 */
+    val streamMime: String = "",
 )
 
 /** 在线歌单/收藏夹/专辑（统一为"曲目集合"）。 */
