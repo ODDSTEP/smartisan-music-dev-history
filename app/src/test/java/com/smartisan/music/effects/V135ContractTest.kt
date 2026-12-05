@@ -109,7 +109,8 @@ class V135ContractTest {
     // ⑭ 通知栏播放键：焦点恢复不依赖 playWhenReady（死代码修复）。
     @Test
     fun `通知焦点恢复不依赖playWhenReady`() {
-        val svc = read("playback/PlaybackService.kt")
+        // [审计整改·阶段三#15] 焦点恢复方法体迁至 PlaybackFocusDelegate，判据随迁（强度不变）。
+        val svc = read("playback/PlaybackFocusDelegate.kt")
         // [1.4.36] marker 注释更新为新版本标记；断言恢复判据不含 p.playWhenReady。
         val marker = svc.indexOf("[1.4.36·第11点修复]")
         assertTrue("须有 1.4.36 焦点恢复修复", marker >= 0)

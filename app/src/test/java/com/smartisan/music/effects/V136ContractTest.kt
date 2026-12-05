@@ -36,7 +36,8 @@ class V136ContractTest {
     // ② 第11点 通知栏播放键：复核判据用 token 相等，不得再用 2000ms 墙钟窗口。
     @Test
     fun `通知焦点恢复改用token判据`() {
-        val s = read("playback/PlaybackService.kt")
+        // [审计整改·阶段三#15] 焦点恢复方法体迁至 PlaybackFocusDelegate，判据随迁（强度不变）。
+        val s = read("playback/PlaybackFocusDelegate.kt")
         assertTrue("复核须捕获 requestToken", s.contains("val requestToken = notificationPlayRequestedAtMs"))
         assertTrue("恢复判据须用 token 相等", s.contains("notificationPlayRequestedAtMs == requestToken"))
         assertFalse("不得再用 sinceRequest<=2000ms 把延迟复核判出局",
