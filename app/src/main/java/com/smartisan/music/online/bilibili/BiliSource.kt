@@ -557,16 +557,26 @@ class BiliSource(private val context: Context) : OnlineSource {
         // B站字幕接口需先拿 cid → /x/player/v2 取 subtitle.subtitles → 下载 ai-zh ass/json
         val (bvid, cidStr) = parseId(track.id)
         if (bvid.isEmpty()) return@withContext OnlineResult.Success(emptyList())
+        var videoDurationSec = 0L
         val cid = if (cidStr.isNotEmpty()) cidStr else {
             val view = when (val r = plainGet("/x/web-interface/view", "bvid=$bvid")) {
                 is OnlineResult.Success -> r.data
                 is OnlineResult.Error -> return@withContext OnlineResult.Success(emptyList())
             }
+            videoDurationSec = view.optLong("duration")
             view.optLong("cid").toString()
         }
-        val v2 = when (val r = plainGet("/x/player/v2", "bvid=$bvid&cid=$cid")) {
+        // [V171] 必须走 wbi 签名接口；无签名版会返回空 url 或别的视频的字幕。
+        var v2 = when (val r = plainGet("/x/player/wbi/v2", wbiQuery(mapOf("bvid" to bvid, "cid" to cid)))) {
             is OnlineResult.Success -> r.data
-            is OnlineResult.Error -> return@withContext OnlineResult.Success(emptyList())
+            is OnlineResult.Error -> null
+        }
+        if (v2 == null || v2.optJSONObject("subtitle")?.optJSONArray("subtitles")?.length() == 0) {
+            // 降级：签名失败时退回旧接口（可能拿不到字幕，但不要因此完全无歌词）
+            v2 = when (val r = plainGet("/x/player/v2", "bvid=$bvid&cid=$cid")) {
+                is OnlineResult.Success -> r.data
+                is OnlineResult.Error -> return@withContext OnlineResult.Success(emptyList())
+            }
         }
         val subs = v2.optJSONObject("subtitle")?.optJSONArray("subtitles") ?: return@withContext OnlineResult.Success(emptyList())
         // [V170·对齐 B站「听视频」] 选轨优先级：UP主上传的中文 > AI 中文 > 其他人工 > 其他。
@@ -610,14 +620,51 @@ class BiliSource(private val context: Context) : OnlineSource {
                     // 大播放页歌词据此逐行高亮滚动。缺 from 的行回退为纯文本（不破坏无字幕时间轴视频）。
                     (0 until body.length()).mapNotNull { i ->
                         val item = body.optJSONObject(i) ?: return@mapNotNull null
-                        val content = item.optString("content").takeIf { it.isNotBlank() }
+                        val raw = item.optString("content").takeIf { it.isNotBlank() }
                             ?: return@mapNotNull null
+                        // [V171] 用户对照 B站 App 截图确认：AI 字幕原样就带「♪ … ♪」，
+                        // 所以**一个字都不许改**。这里只跳过「整行只有符号/空白」的空行，
+                        // 绝不裁剪 ♪ —— 上一版把 ♪ 修掉了，等于篡改用户要的字幕原文。
+                        val content = raw.trim()
+                        if (content.isEmpty() || content.all { it in "♪♫.。…·-—~～、,， \u00A0" }) {
+                            return@mapNotNull null
+                        }
                         val fromSec = item.optDouble("from", -1.0)
                         if (fromSec < 0) content // 无时间戳 → 纯文本行兜底
                         else "${formatLrcTimestamp(fromSec)}$content"
                     }
                 }.getOrDefault(emptyList())
-                AppLog.i(TAG, "字幕转歌词: ${lines.size} 行, ${lines.firstOrNull().orEmpty().take(16)}")
+                // [V171·排障增强] 用户要求日志能直接核对「点开的是哪个视频、取到的是什么字幕」：
+                // 记录完整链接、cid、总行数与前/后各 3 行原文，不再只打第一行。
+                // [V171] 错配防守：B站会把别的视频的 AI 字幕挂到这个视频上
+                //（实测同一视频返回过 590 行 iPhone 评测，末行 1346s，而视频只有 252s）。
+                val stats = runCatching {
+                    val j = JSONObject(resp.data.body)
+                    val arr = j.optJSONArray("body") ?: JSONArray()
+                    val last = (0 until arr.length())
+                        .maxOfOrNull { arr.optJSONObject(it)?.optDouble("from", 0.0) ?: 0.0 } ?: 0.0
+                    last to arr.length()
+                }.getOrDefault(0.0 to 0)
+                val lastFrom = stats.first
+                val rowCount = stats.second
+                val density = if (videoDurationSec > 0) rowCount.toDouble() / videoDurationSec else 0.0
+                if (videoDurationSec > 0 && (lastFrom > videoDurationSec * 1.15 || density > 1.5)) {
+                    AppLog.w(
+                        TAG,
+                        "字幕与视频明显不符，判定错配丢弃: 字幕末行=${lastFrom}s 视频=${videoDurationSec}s " +
+                            "行数=$rowCount 密度=${"%.2f".format(density)} bvid=$bvid",
+                    )
+                    return@withContext OnlineResult.Success(emptyList())
+                }
+                AppLog.i(
+                    TAG,
+                    "字幕转歌词: ${lines.size} 行 bvid=$bvid cid=$cid " +
+                        "链接=https://www.bilibili.com/video/$bvid",
+                )
+                AppLog.i(
+                    TAG,
+                    "字幕样本: 前3=${lines.take(3)} | 后3=${lines.takeLast(3)}",
+                )
                 OnlineResult.Success(lines)
             }
             is OnlineResult.Error -> OnlineResult.Success(emptyList())
@@ -799,6 +846,55 @@ class BiliSource(private val context: Context) : OnlineSource {
         }
 
     // ---- 工具 ----
+    // ================= [V171·字幕错配根治] wbi 签名 =================
+    // 实测同一视频（BV1js4y1y7hD）三种请求结果完全不同：
+    //   /x/player/v2        无签名 → subtitle_url 为空（或返回 590 行 iPhone 评测的错配字幕）
+    //   /x/player/wbi/v2    带签名 → 55 行正确歌词（首行「♪ 无所谓该放就放」，末行 226s）
+    // 所以字幕必须走 wbi 签名接口，并叠加时长/密度校验，防止 B站把别的视频字幕挂过来。
+    private val WbiMixinTab = intArrayOf(
+        46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35,
+        27, 43, 5, 49, 33, 9, 42, 19, 29, 28, 14, 39, 12, 38, 41, 13,
+        37, 48, 7, 16, 24, 55, 40, 61, 26, 17, 0, 1, 60, 51, 30, 4,
+        22, 25, 54, 21, 56, 59, 6, 63, 57, 62, 11, 36, 20, 34, 44, 52,
+    )
+
+    @Volatile private var wbiMixinKey: String = ""
+    @Volatile private var wbiKeyAtMs: Long = 0L
+
+    private suspend fun wbiMixinKey(): String {
+        val cached = wbiMixinKey
+        if (cached.isNotEmpty() && System.currentTimeMillis() - wbiKeyAtMs < 10 * 60_000L) return cached
+        val nav = when (val r = plainGet("/x/web-interface/nav", "")) {
+            is OnlineResult.Success -> r.data
+            is OnlineResult.Error -> return cached
+        }
+        val img = nav.optJSONObject("wbi_img") ?: return cached
+        val ik = img.optString("img_url").substringAfterLast('/').substringBefore('.')
+        val sk = img.optString("sub_url").substringAfterLast('/').substringBefore('.')
+        if (ik.isEmpty() || sk.isEmpty()) return cached
+        val mix = buildString { WbiMixinTab.forEach { append((ik + sk).getOrNull(it) ?: ' ') } }
+        wbiMixinKey = mix.replace(" ", "").take(32)
+        wbiKeyAtMs = System.currentTimeMillis()
+        return wbiMixinKey
+    }
+
+    /** 生成带 wts + w_rid 的 wbi 查询串；key 取不到时返回普通查询串（降级可用）。 */
+    private suspend fun wbiQuery(params: Map<String, String>): String {
+        val key = wbiMixinKey()
+        val withTs = params.toMutableMap().apply {
+            put("wts", (System.currentTimeMillis() / 1000L).toString())
+        }
+        val query = withTs.toSortedMap().entries.joinToString("&") { (k, v) ->
+            "$k=${java.net.URLEncoder.encode(v, "UTF-8")}"
+        }
+        if (key.isEmpty()) return query
+        val rid = java.security.MessageDigest.getInstance("MD5")
+            .digest((query + key).toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return "$query&w_rid=$rid"
+    }
+    // ================= wbi 签名结束 =================
+
     private fun parseId(id: String): Pair<String, String> {
         val parts = id.split(":", limit = 2)
         return parts[0] to (parts.getOrNull(1) ?: "")
