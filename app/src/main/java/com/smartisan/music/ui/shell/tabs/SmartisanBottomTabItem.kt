@@ -49,6 +49,11 @@ internal fun SmartisanBottomTabItem(
     /** [1.4.47] 在线平台固定项覆盖：非空时用这里的短名/重绘图标，而非 destination 的资源。 */
     overrideLabel: String? = null,
     overrideIconRes: Int? = null,
+    /**
+     * [V171] 按下变白：文件夹图标的 selector 自带「按下=白」，在线平台是单色 vector 没有状态，
+     * 在导航编辑器（深色底）里按下去毫无反馈。此开关只给编辑器用，主底栏不传，行为不变。
+     */
+    whiteOnPress: Boolean = false,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectSmartisanPressedAsState()
@@ -93,11 +98,12 @@ internal fun SmartisanBottomTabItem(
                 checked = selected,
             ),
             contentDescription = null,
+            colorFilter = if (whiteOnPress && pressed) ColorFilter.tint(androidx.compose.ui.graphics.Color.White) else null,
             modifier =
-                // [V160·底栏图标尺寸统一] 本地 tabbar_* PNG 是 80×80 nodpi（intrinsic 80dp），
-                // 在线平台图标是 36dp vector；Image 无 size 约束时各自按 intrinsic 绘制，导致
-                // 新做的在线平台图标明显比本地项大。统一锁到标准图标尺寸 36dp，两类项同构。
-                Modifier.size(dimensionResource(R.dimen.standard_icon_size))
+                // [V171·恢复原大小] tabbar_*.png 在 drawable-xxhdpi 是 80px → 80/3 ≈ 26.7dp，
+                // 这是用户认可的原尺寸。V160 曾锁 standard_icon_size(36dp)，把图标放大 35%，
+                // 连带把 9sp 文字的位置也挤动。现改回 27dp，本地 PNG 与在线平台 vector 同用此值。
+                Modifier.size(dimensionResource(R.dimen.bottom_bar_icon_size))
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
