@@ -127,7 +127,9 @@ internal val DefaultDestinationOrder =
     )
 
 internal const val MinBottomDestinationCount = 2
-internal const val MaxBottomDestinationCount = 4
+// [V171] 用户要求可把上方图标拖进底栏把 4 个变 5 个、也可拖出去变 3 个。
+// 上限原为 4，导致拖拽只能换位置不能改数量；放宽到 5（底栏 5 项 + 更多 = 6 列，360dp 下每列 60dp 仍可点）。
+internal const val MaxBottomDestinationCount = 5
 internal const val DefaultBottomDestinationCount = 4
 
 internal fun normalizedNavigationLayout(
