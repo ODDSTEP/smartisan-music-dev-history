@@ -84,6 +84,8 @@ class MusicApplication : Application() {
         com.smartisan.music.data.settings.SongListMemoryStore.initialize(this)
         // [在线更新] 载入"跳过此版本"偏好（检查在 More 页进入时静默触发，不打扰冷启动）。
         com.smartisan.music.updater.UpdateStore.initialize(this)
+        // [V170] 日志总开关：必须在 sessionStart 之前落值，否则关闭状态下仍会写会话头。
+        com.smartisan.music.data.settings.UiPrefsStore.applyLogEnabled(this)
         AppLog.sessionStart(this)
         // 1.4.0：写引擎会话头 + 启动自检（各版解码前端 / ffmpeg / 系统解码器能力）
         com.smartisan.music.diagnostics.DecodeDiagnostics.sessionHeader(this)
