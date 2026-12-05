@@ -57,6 +57,9 @@ internal fun NavigationEditorOverlay(
     val dockBounds = remember { mutableStateMapOf<String, Rect>() }
     var dockPointer by remember { mutableStateOf(Offset.Zero) }
     var dockDraggingId by remember { mutableStateOf<String?>(null) }
+    // [V171] 上/下两个区域的整体范围：拖拽落点跨区时改变底栏数量（promote/demote），同区内才换位置。
+    var overflowBounds by remember { mutableStateOf<Rect?>(null) }
+    var bottomBounds by remember { mutableStateOf<Rect?>(null) }
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     LaunchedEffect(visible) { if (visible) draft = layout else dragging = null }
@@ -110,13 +113,16 @@ internal fun NavigationEditorOverlay(
                     val dockedTabs = draftDockedSourceIds.mapNotNull { id ->
                         availableOnlineDocks.firstOrNull { it.sourceId == id }
                     }
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    // [V171·对齐] 旧版固定 64dp 宽 + 8dp 间距，与下方「更多」区 5 等分对不齐。
+                    // 改为与「更多」区相同的 5 等分列宽，图标逐列对齐；不足 5 个补空位。
+                    val undockedDocks =
+                        availableOnlineDocks.filter { it.sourceId !in draftDockedSourceIds }
+                    Row(Modifier.fillMaxWidth()) {
                         dockedTabs.forEach { dock ->
                             Box(
                                 Modifier
+                                    .weight(1f)
+                                    .height(64.dp)
                                     .onGloballyPositioned { dockBounds[dock.sourceId] = it.boundsInRoot() }
                                     .graphicsLayer { alpha = if (dockDraggingId == dock.sourceId) 0.35f else 1f }
                                     .pointerInput(dock.sourceId) {
@@ -154,19 +160,27 @@ internal fun NavigationEditorOverlay(
                                     modifier = Modifier.width(64.dp).height(64.dp),
                                     overrideLabel = dock.label,
                                     overrideIconRes = dock.iconRes,
+                                    whiteOnPress = true,
                                 )
                             }
                         }
                         // 未固定的平台：点一下加入底栏（同样图标+名称样式）。
-                        availableOnlineDocks.filter { it.sourceId !in draftDockedSourceIds }.forEach { dock ->
-                            SmartisanBottomTabItem(
-                                destination = MusicDestination.More,
-                                selected = false,
-                                onClick = { onDockToggle(dock.sourceId, true) },
-                                modifier = Modifier.width(64.dp).height(64.dp),
-                                overrideLabel = dock.label,
-                                overrideIconRes = dock.iconRes,
-                            )
+                        undockedDocks.forEach { dock ->
+                            Box(Modifier.weight(1f).height(64.dp), contentAlignment = Alignment.Center) {
+                                SmartisanBottomTabItem(
+                                    destination = MusicDestination.More,
+                                    selected = false,
+                                    onClick = { onDockToggle(dock.sourceId, true) },
+                                    modifier = Modifier.width(64.dp).height(64.dp),
+                                    overrideLabel = dock.label,
+                                    overrideIconRes = dock.iconRes,
+                                    whiteOnPress = true,
+                                )
+                            }
+                        }
+                        // 补空位到 5 列，保证与下方「更多」区逐列对齐
+                        repeat((5 - dockedTabs.size - undockedDocks.size).coerceAtLeast(0)) {
+                            Spacer(Modifier.weight(1f))
                         }
                     }
                 }
@@ -266,13 +280,34 @@ internal fun NavigationEditorOverlay(
                                             pointer += amount
                                         },
                                         onDragEnd = {
-                                            bounds.entries
-                                                .firstOrNull {
-                                                    it.key.movable &&
-                                                        it.key != destination &&
-                                                        it.value.contains(pointer)
+                                            // [V171] 先判跨区：拖到上方「更多」区=移出底栏(4→3)，
+                                            // 拖到下方底栏区=加入底栏(3→4/5)；同区内才交换位置。
+                                            val inOverflow = overflowBounds?.contains(pointer) == true
+                                            val inBottom = bottomBounds?.contains(pointer) == true
+                                            val pinned = draft.isPinned(destination)
+                                            when {
+                                                inOverflow && pinned && destination != MusicDestination.More -> {
+                                                    draft = draft.demote(destination)
+                                                    announcement = resources.getString(
+                                                        R.string.navigation_editor_item_moved,
+                                                        resources.getString(destination.labelRes),
+                                                    )
                                                 }
-                                                ?.let { swap(destination, it.key) }
+                                                inBottom && !pinned -> {
+                                                    draft = draft.promote(destination)
+                                                    announcement = resources.getString(
+                                                        R.string.navigation_editor_item_moved,
+                                                        resources.getString(destination.labelRes),
+                                                    )
+                                                }
+                                                else -> bounds.entries
+                                                    .firstOrNull {
+                                                        it.key.movable &&
+                                                            it.key != destination &&
+                                                            it.value.contains(pointer)
+                                                    }
+                                                    ?.let { swap(destination, it.key) }
+                                            }
                                             dragging = null
                                         },
                                         onDragCancel = { dragging = null },
@@ -290,6 +325,7 @@ internal fun NavigationEditorOverlay(
             ) {
                 Row(
                     Modifier.fillMaxSize()
+                        .onGloballyPositioned { overflowBounds = it.boundsInRoot() }
                         .windowInsetsPadding(
                             WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
                         )
@@ -316,6 +352,7 @@ internal fun NavigationEditorOverlay(
                     .smartisanPainterBackground(
                         rememberSmartisanDrawablePainter(R.drawable.sb_repeat_tabbar_bg)
                     )
+                    .onGloballyPositioned { bottomBounds = it.boundsInRoot() }
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .height(dimensionResource(R.dimen.smartisan_tabswitch_tabbar_height))
             ) {
