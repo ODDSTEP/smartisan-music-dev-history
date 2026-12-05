@@ -42,8 +42,9 @@ android {
         //   原生源仓库App内页 / 收藏夹弹窗标准样式 / 右侧拖拽条防误触三点菜单。
         // 1.4.52 已出包（116），本轮递增到 117。
         // [V168] 研发数据累加 + App 内展示/GitHub 同步 + 界面预览图 + 文档统一。
-        versionCode = 120
-        versionName = "1.4.56"
+        // [V169] B站取流403根治（桌面UA）+ 真流播（边下边播）+ 支付跳转 + 研发数据口径整改。
+        versionCode = 121
+        versionName = "1.4.57"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["appLabel"] = "锤子音乐"
