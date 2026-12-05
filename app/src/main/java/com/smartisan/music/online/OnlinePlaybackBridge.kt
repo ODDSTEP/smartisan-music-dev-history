@@ -10,6 +10,7 @@ import com.smartisan.music.diagnostics.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -39,6 +40,10 @@ object OnlinePlaybackBridge {
     private val playEpoch = AtomicLong(0)
     // [V163·②] 并发限流：避免 N 首同时打 B站接口触发 WAF 412，限 4 并发。
     private val fetchSemaphore = Semaphore(4)
+    // [V169] 后台补队作用域：被点曲目起播后，其余曲目在后台逐首取流追加，不阻塞出声。
+    private val backfillScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + Dispatchers.IO,
+    )
 
     /** [V163] 并发取流结果，保留原始索引用于修正起播点（顶层定义避免 lambda 内类型推断失败）。 */
     private data class Prepared(val originalIndex: Int, val item: MediaItem?)
@@ -105,7 +110,74 @@ object OnlinePlaybackBridge {
             onNotice?.invoke("「${target.title}」取流失败，已为你播放其它可播曲目")
         }
 
-        // 其余曲目并发补队；被点曲目成功则恒占队首，失败则由第一个成功项顶上。
+        // [V169·起播提速] 被点曲目一旦就绪就立即起播，其余曲目后台补队。
+        // 旧实现（V163~V167）必须把整队 N 首全部 stream+缓存完才 setMediaItems，
+        // 真机日志：18 首 × 约 5MB ≈ 90MB 全下完才出声，用户感知就是「点了半天不播」。
+        // 现在：被点曲目 1 首下载完（约 1~2s）即出声，其余在后台逐首追加。
+        if (targetItem != null && epoch == playEpoch.get()) {
+            controller.setMediaItems(listOf(targetItem), 0, 0L)
+            controller.shuffleModeEnabled = request.mode.shuffle
+            controller.repeatMode = request.mode.repeat
+            controller.prepare()
+            controller.play()
+            if (controller.currentMediaItem == null) {
+                kotlinx.coroutines.delay(300L)
+                if (epoch == playEpoch.get() && controller.currentMediaItem == null) {
+                    AppLog.w(TAG, "V166 切引擎重建窗口：队列未落地，重发 setMediaItems+play")
+                    controller.setMediaItems(listOf(targetItem), 0, 0L)
+                    controller.prepare()
+                    controller.play()
+                }
+            }
+            OnlineScrobbler.attach(controller)
+            AppLog.state("OnlineBridge", "被点曲目立即起播-其余后台补队", "OnlinePlaybackBridge", mapOf(
+                "src" to request.source.sourceId, "title" to target.title,
+                "总曲目" to request.tracks.size, "epoch" to epoch,
+            ))
+
+            // 后台补队：并发限流逐首 stream→缓存→addMediaItems，不阻塞起播。
+            backfillScope.launch {
+                try {
+                    val restTracks = request.tracks.filterIndexed { i, _ -> i != targetIdx }
+                    val restPrepared: List<Prepared> = kotlinx.coroutines.coroutineScope {
+                        restTracks.mapIndexed { j, track ->
+                            async(Dispatchers.IO) {
+                                fetchSemaphore.withPermit {
+                                    if (epoch != playEpoch.get()) return@withPermit Prepared(j, null)
+                                    onProgress?.invoke(j + 2, request.tracks.size)
+                                    Prepared(j, prepareItem(context, track, request.source, j + 1))
+                                }
+                            }
+                        }.awaitAll()
+                    }
+                    if (epoch != playEpoch.get()) {
+                        AppLog.i(TAG, "后台补队：过期请求丢弃 epoch=$epoch")
+                        return@launch
+                    }
+                    var added = 0
+                    restPrepared.forEach { p ->
+                        val item = p.item ?: return@forEach
+                        if (epoch != playEpoch.get()) return@launch
+                        // MediaController 必须在创建它的 Looper（主线程）上调用。
+                        withContext(Dispatchers.Main) {
+                            controller.addMediaItems(controller.mediaItemCount, listOf(item))
+                        }
+                        added++
+                    }
+                    AppLog.state("OnlineBridge", "后台补队完成", "OnlinePlaybackBridge", mapOf(
+                        "src" to request.source.sourceId, "追加" to added,
+                        "跳过" to (restTracks.size - added), "epoch" to epoch,
+                    ))
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    AppLog.w(TAG, "后台补队异常（不影响已起播曲目）: ${e.message}")
+                }
+            }
+            return OnlineResult.Success(1)
+        }
+
+        // 被点曲目失败 → 保持 V167 的顺延逻辑：并发取其余，第一个成功的做队首。
         val restTracks = request.tracks.filterIndexed { i, _ -> i != targetIdx }
         val restPrepared: List<Prepared> = kotlinx.coroutines.coroutineScope {
             restTracks.mapIndexed { j, track ->
@@ -182,6 +254,14 @@ object OnlinePlaybackBridge {
             }
         }
         val url = ready.streamUrl ?: return null
+        // [V169·直接在线播放] m4a/mp4(AAC) 不再整首下载：登记请求头后把 http URL 直接交给
+        // Media3（TranscodingDataSource 对 http(s) 直通 DefaultHttpDataSource），实现边下边播、
+        // 点开即响。flac 容器保守走原缓存路径（Media3 对 flac-in-mp4 支持未知，避免踩坑）。
+        if (ready.streamMime != "audio/flac") {
+            OnlineStreamHeaders.register(url, ready.headers)
+            AppLog.i(TAG, "在线流直连入队（不下载）: ${ready.title} host=${OnlineHttpClient.hostOf(url)}")
+            return buildMediaItem(ready, Uri.parse(url))
+        }
         val cached = OnlineStreamCache.ensure(context, ready, url)
         val localUri = when (cached) {
             is OnlineResult.Success -> Uri.fromFile(cached.data)
@@ -291,6 +371,11 @@ object OnlinePlaybackBridge {
                 }
             }
             val url = ready.streamUrl ?: return@withContext null
+            // [V169] 与 prepareItem 同口径：AAC/MP4 直连流播；flac 走缓存。
+            if (ready.streamMime != "audio/flac") {
+                OnlineStreamHeaders.register(url, ready.headers)
+                return@withContext Uri.parse(url)
+            }
             val cached = OnlineStreamCache.ensure(context, ready, url)
             when (cached) {
                 is OnlineResult.Success -> Uri.fromFile(cached.data)
