@@ -100,7 +100,7 @@ class PlaybackService : MediaLibraryService() {
     /** 1.4.0：normal / relaxed 两套缓冲策略，按是否需 App 解码切换（见 [TunableLoadControl]）。 */
     private var playbackLoadControl: TunableLoadControl? = null
     private var mediaLibrarySession: MediaLibrarySession? = null
-    private lateinit var localAudioLibrary: LocalAudioLibrary
+    internal lateinit var localAudioLibrary: LocalAudioLibrary
     private lateinit var libraryExecutor: ListeningExecutorService
     private lateinit var libraryRefreshExecutor: ListeningExecutorService
     private lateinit var libraryExclusionsStore: LibraryExclusionsStore
@@ -211,11 +211,13 @@ class PlaybackService : MediaLibraryService() {
     private val engineDelegate = PlaybackEngineDelegate(this)
     // [审计整改·阶段三#15] 通知焦点恢复委托类（方法体迁出，行为不变）。
     private val focusDelegate = PlaybackFocusDelegate(this)
+    // [审计整改·阶段三#15] 队列/资料库查询委托类（8 个查询方法迁出，行为不变）。
+    private val queueResolver = PlaybackQueueResolver(this)
     // [1.4.19·S07] 智能过渡控制器：切歌前淡出、切歌后淡入（默认关，开了才生效）。
     private val smartCrossfadeController = SmartCrossfadeController(serviceScope)
-    @Volatile private var exclusionsSnapshot: LibraryExclusions = LibraryExclusions()
-    @Volatile private var fileScanSettingsSnapshot = FileScanSettings()
-    private val exclusionsReady = CompletableDeferred<LibraryExclusions>()
+    @Volatile internal var exclusionsSnapshot: LibraryExclusions = LibraryExclusions()
+    @Volatile internal var fileScanSettingsSnapshot = FileScanSettings()
+    internal val exclusionsReady = CompletableDeferred<LibraryExclusions>()
     /**
      * 1.2.28：误判错误自愈去重。
      * 用户实测「播放失败后必须拖一下进度条再点播放键才能恢复，不拖就永远失败」——
@@ -2483,7 +2485,7 @@ class PlaybackService : MediaLibraryService() {
         super.onDestroy()
     }
 
-    private fun hasAudioPermission(): Boolean {
+    internal fun hasAudioPermission(): Boolean {
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Manifest.permission.READ_MEDIA_AUDIO
         } else {
@@ -2492,165 +2494,21 @@ class PlaybackService : MediaLibraryService() {
         return ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
     }
 
-    private fun getAudioItems(forceRefresh: Boolean = false): List<MediaItem> {
-        if (!hasAudioPermission()) {
-            return emptyList()
-        }
-        val exclusions = if (exclusionsReady.isCompleted) {
-            exclusionsSnapshot
-        } else {
-            runBlocking { exclusionsReady.await() }
-        }
-        // 资料库列表只剔除「目录被隐藏」的歌曲；单独隐藏的歌曲必须保留在列表里，
-        // 否则歌曲页编辑模式下它们会彻底消失、无法恢复显示（与文件夹页「标记隐藏」模型一致）。
-        // 单独隐藏的歌曲由各页面按 hiddenMediaIds 在展示层过滤，且播放解析(getAudioItemsByIds)仍会拦截。
-        // 文件扫描开关命中的内容在此直接排除——当作从未扫描到过，不进入任何页面与编辑模式。
-        val fileScan = fileScanSettingsSnapshot
-        return localAudioLibrary.getAudioItems(forceRefresh = forceRefresh)
-            .asSequence()
-            .filter { item ->
-                val relativePath = item.mediaMetadata.extras
-                    ?.getString(LocalAudioLibrary.RelativePathExtraKey)
-                !exclusions.isHiddenByDirectory(relativePath) && !item.isHiddenByFileScan(fileScan)
-            }
-            .toList()
-    }
+    private fun getAudioItems(forceRefresh: Boolean = false): List<MediaItem> = queueResolver.getAudioItems(forceRefresh)
 
-    private fun getAudioItemsByIds(mediaIds: List<String>): List<MediaItem> {
-        if (!hasAudioPermission() || mediaIds.isEmpty()) {
-            return emptyList()
-        }
-        val exclusions = if (exclusionsReady.isCompleted) {
-            exclusionsSnapshot
-        } else {
-            runBlocking { exclusionsReady.await() }
-        }
-        val fileScan = fileScanSettingsSnapshot
-        return localAudioLibrary.getAudioItemsByIds(mediaIds)
-            .asSequence()
-            .filter { item ->
-                val relativePath = item.mediaMetadata.extras
-                    ?.getString(LocalAudioLibrary.RelativePathExtraKey)
-                !exclusions.isMediaHidden(item.mediaId, relativePath) &&
-                    !item.isHiddenByFileScan(fileScan)
-            }
-            .toList()
-    }
+    private fun getAudioItemsByIds(mediaIds: List<String>): List<MediaItem> = queueResolver.getAudioItemsByIds(mediaIds)
 
-    private fun resolveSessionPlaybackMediaItems(mediaItems: List<MediaItem>): MutableList<MediaItem> {
-        mediaItems.resolveDirectSessionPlaybackItemsOrNull()?.let { directItems ->
-            return directItems
-        }
-        val localItemsById = getAudioItemsByIds(
-            mediaItems
-                .filterNot(MediaItem::canResolveDirectSessionPlaybackItem)
-                .map(MediaItem::mediaId),
-        ).associateBy(MediaItem::mediaId)
-        return mediaItems.mapTo(mutableListOf()) { item ->
-            // 1.2.22：严禁在重建队列时丢弃任何项。解析失败（如索引未刷新导致 f 前缀
-            // DFF 补录行查不到）时保留原始 UI MediaItem——它自带可用 URI，且能保证
-            // 队列长度与索引不变，避免「播错歌 / 顺序播放跳歌 / 部分歌点不动」的错位问题。
-            item.toDirectSessionPlaybackItemOrNull()
-                ?: localItemsById[item.mediaId]
-                ?: item.also {
-                    AppLog.w(
-                        PlaybackDiagnosticsTag,
-                        "队列重建保留原始项（解析缺失）mediaId=${item.mediaId}" +
-                            " hasUri=${item.localConfiguration?.uri != null}",
-                    )
-                }
-        }
-    }
+    private fun resolveSessionPlaybackMediaItems(mediaItems: List<MediaItem>): MutableList<MediaItem> = queueResolver.resolveSessionPlaybackMediaItems(mediaItems)
 
     /**
      * 1.2.24：转码格式（DFF/APE/DSF/DTS…）MediaStore 无时长，且流式 FLAC 起播瞬间
      * `player.duration` 仍是未知，导致大播放页进度条永远 0:00、无法拖动。
      * 点播起始项时按需从 [FormatCache]/文件头补一次时长并写回元数据（仅在 IO 线程调用）。
      */
-    private fun enrichDuration(item: MediaItem): MediaItem {
-        val existing = item.mediaMetadata.durationMs ?: 0L
-        if (existing > 0L) return item
-        val uri = item.localConfiguration?.uri ?: return item
-        val srcExtras = item.mediaMetadata.extras ?: Bundle()
-        var probed = runCatching { FormatCache.get(uri.toString(), 0L) }.getOrNull()
-        var durationMs = probed?.durationMs ?: 0L
-        if (durationMs <= 0L) {
-            probed =
-                runCatching {
-                    AudioFormatProbe.probe(
-                        context = this,
-                        uri = uri,
-                        filePath = null,
-                        fileSize = srcExtras.getLong(LocalAudioLibrary.FileSizeExtraKey, 0L),
-                        durationMs = 0L,
-                        mimeHint = srcExtras.getString(LocalAudioLibrary.MimeTypeExtraKey),
-                        container =
-                            srcExtras.getString(LocalAudioLibrary.DisplayNameExtraKey)
-                                ?.substringAfterLast('.', "")
-                                ?.lowercase()
-                                .orEmpty(),
-                    )
-                }.getOrNull()
-            durationMs = probed?.durationMs ?: 0L
-            if (probed != null) {
-                // 就地回填：播过一次后，列表/下次播放即可直接拿到采样率/位深/码率/时长。
-                // 1.2.25：同时落盘（旧版只 put 不 save，重启后全丢，每次冷启都得重探一遍）。
-                runCatching {
-                    FormatCache.put(uri.toString(), 0L, probed)
-                    FormatCache.save(this)
-                }
-            }
-        }
-        if (durationMs <= 0L) {
-            AppLog.i(PlaybackDiagnosticsTag, "起点补时长失败 mediaId=${item.mediaId} uri=${uri}")
-            return item
-        }
-        AppLog.i(PlaybackDiagnosticsTag, "起点补时长 mediaId=${item.mediaId} durationMs=$durationMs")
-        // 1.2.25：顺带把采样率/位深/码率/声道写回 extras——「歌曲信息」弹层直接读这几个
-        // 字段，旧版只补了 duration，所以那几行一直显示「—」。
-        val mergedExtras =
-            Bundle(srcExtras).apply {
-                probed?.let { spec ->
-                    if (spec.sampleRateHz > 0) {
-                        putInt(LocalAudioLibrary.SampleRateHzExtraKey, spec.sampleRateHz)
-                    }
-                    if (spec.bitsPerSample > 0) {
-                        putInt(LocalAudioLibrary.BitsPerSampleExtraKey, spec.bitsPerSample)
-                    }
-                    if (spec.bitrateBps > 0) {
-                        putInt(LocalAudioLibrary.BitrateBpsExtraKey, spec.bitrateBps)
-                    }
-                    if (spec.channelCount > 0) {
-                        putInt(LocalAudioLibrary.ChannelCountExtraKey, spec.channelCount)
-                    }
-                    if (spec.codec.isNotBlank()) {
-                        putString(LocalAudioLibrary.FormatExtraKey, spec.codec)
-                    }
-                }
-            }
-        val metadata =
-            item.mediaMetadata
-                .buildUpon()
-                .setDurationMs(durationMs)
-                .setExtras(mergedExtras)
-                .build()
-        return item.buildUpon().setMediaMetadata(metadata).build()
-    }
+    private fun enrichDuration(item: MediaItem): MediaItem = queueResolver.enrichDuration(item)
 
     /** 取当前播放队列的 mediaId 序列（用于判断是否「队列已匹配」走秒切快路径）。 */
-    private fun currentTimelineMediaIds(player: Player): List<String>? {
-        val timeline = player.currentTimeline
-        if (timeline.isEmpty) return null
-        val ids = ArrayList<String>(timeline.windowCount)
-        val window = androidx.media3.common.Timeline.Window()
-        for (i in 0 until timeline.windowCount) {
-            timeline.getWindow(i, window)
-            val id = window.mediaItem.mediaId
-            if (id.isNullOrBlank()) return null
-            ids.add(id)
-        }
-        return ids
-    }
+    private fun currentTimelineMediaIds(player: Player): List<String>? = queueResolver.currentTimelineMediaIds(player)
 
     private fun replaceResolvedQueueAndPlay(
         mediaItems: List<MediaItem>,
@@ -2736,21 +2594,7 @@ class PlaybackService : MediaLibraryService() {
      * (`ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id)`) 逐字一致。
      * 「只传 id」通道不再依赖资料库索引新鲜度 / 缓存命中 / bundle 反序列化，DFF 永不丢项。
      */
-    private fun unscannedFileUri(mediaId: String): Uri? {
-        if (!mediaId.startsWith(LocalAudioLibrary.UnscannedMediaIdPrefix)) {
-            return null
-        }
-        val fileId =
-            mediaId
-                .removePrefix(LocalAudioLibrary.UnscannedMediaIdPrefix)
-                .toLongOrNull()
-                ?: return null
-        if (fileId <= 0L) return null
-        return ContentUris.withAppendedId(
-            MediaStore.Files.getContentUri("external"),
-            fileId,
-        )
-    }
+    private fun unscannedFileUri(mediaId: String): Uri? = queueResolver.unscannedFileUri(mediaId)
 
     private fun replaceQueueAndPlayByIds(
         args: Bundle,
@@ -3008,28 +2852,7 @@ class PlaybackService : MediaLibraryService() {
         pendingPlaybackStartFuture = null
     }
 
-    private suspend fun getAudioItemsByQueueKeys(queueKeys: List<PlaybackQueueSnapshotItem>): List<MediaItem> {
-        if (queueKeys.isEmpty()) {
-            return emptyList()
-        }
-        return if (hasAudioPermission()) {
-            val exclusions = if (exclusionsReady.isCompleted) {
-                exclusionsSnapshot
-            } else {
-                exclusionsReady.await()
-            }
-            localAudioLibrary.getAudioItemsByQueueKeys(queueKeys)
-                .asSequence()
-                .filter { item ->
-                    val relativePath = item.mediaMetadata.extras
-                        ?.getString(LocalAudioLibrary.RelativePathExtraKey)
-                    !exclusions.isMediaHidden(item.mediaId, relativePath)
-                }
-                .toList()
-        } else {
-            emptyList()
-        }
-    }
+    private suspend fun getAudioItemsByQueueKeys(queueKeys: List<PlaybackQueueSnapshotItem>): List<MediaItem> = queueResolver.getAudioItemsByQueueKeys(queueKeys)
 
     private fun createSessionActivityPendingIntent(): PendingIntent {
         return PendingIntent.getActivity(
@@ -3062,13 +2885,7 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
-    private fun removeHiddenQueuedItems(exclusions: LibraryExclusions) {
-        (player as? ExoPlayer)?.removeMediaItemsMatching { item ->
-            val relativePath = item.mediaMetadata.extras
-                ?.getString(LocalAudioLibrary.RelativePathExtraKey)
-            exclusions.isMediaHidden(item.mediaId, relativePath)
-        }
-    }
+    private fun removeHiddenQueuedItems(exclusions: LibraryExclusions) = queueResolver.removeHiddenQueuedItems(exclusions)
 
     private inner class PlaybackLibrarySessionCallback : MediaLibrarySession.Callback {
 
@@ -3479,4 +3296,4 @@ class PlaybackService : MediaLibraryService() {
  * [审计整改] 提升为顶层 internal 常量，供 PlaybackEngineDelegate 复用。 */
 internal const val ExclusiveRebindDelayMs = 600L
 
-private const val PlaybackDiagnosticsTag = "SmartisanPlayback"
+internal const val PlaybackDiagnosticsTag = "SmartisanPlayback"
