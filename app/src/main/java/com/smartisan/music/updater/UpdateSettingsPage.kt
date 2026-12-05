@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -294,7 +295,12 @@ fun AboutSectionRows(
     // [V163·转码缓存迁入关于] 末行由「全部版本」腾给「转码缓存」，常规 5 / 有更新 7。
     // [V166] 末行新增「支持开发者」（微信/支付宝赞助 + 开发数据可视化）→ 6 / 有更新 8。
     // [V167] 从弹窗改为二级页面，删除 showSponsor 状态。
-    val rowCount = 6 + if (available != null) 2 else 0
+    // [V170] 新增「联系开发者」一行；用户关闭「支持开发者」后该行消失，rowCount 随之变化。
+    val sponsorHidden by com.smartisan.music.data.settings.UiPrefsStore
+        .sponsorHidden(context).collectAsState(initial = false)
+    val rowCount = 6 + 1 + (if (available != null) 2 else 0) - (if (sponsorHidden) 1 else 0)
+    // 尾部三行：转码缓存 / 支持开发者（可隐藏）/ 联系开发者
+    val tailRows = if (sponsorHidden) 2 else 3
 
     // [V163] 转码缓存占用（原诊断卡片项迁入关于卡片）：显示占用 + 二次确认清理。
     val contextForCache = LocalContext.current
@@ -448,7 +454,7 @@ fun AboutSectionRows(
     SettingsRow(
         R.string.transcode_cache,
         null,
-        RowShape.at(rowCount - 2, rowCount),
+        RowShape.at(rowCount - tailRows, rowCount),
         true,
         srcCache,
         Modifier.clickable(srcCache, null, onClick = smartisanClick { showTranscodeCacheClear = true }),
@@ -460,18 +466,34 @@ fun AboutSectionRows(
         )
     }
 
-    // [V167·赞助渠道] 末行「支持开发者」：点击进入二级页面（非弹窗），页面内含开发数据+两个收款渠道。
-    val srcSponsor = remember { MutableInteractionSource() }
+    // [V167·赞助渠道] 「支持开发者」二级页面；[V170] 用户在该页点「不再显示」后本行永久隐藏。
+    if (!sponsorHidden) {
+        val srcSponsor = remember { MutableInteractionSource() }
+        SettingsRow(
+            R.string.sponsor_title,
+            null,
+            RowShape.at(rowCount - 2, rowCount),
+            true,
+            srcSponsor,
+            Modifier.clickable(srcSponsor, null, onClick = smartisanClick { onSponsorClick() }),
+            titleText = stringResource(R.string.sponsor_title),
+        ) {
+            StandardRowValue("", arrow = true)
+        }
+    }
+
+    // [V170] 末行「联系开发者」：蓝字指向酷安个人主页，优先用酷安 App 打开。
+    val srcContact = remember { MutableInteractionSource() }
     SettingsRow(
-        R.string.sponsor_title,
+        R.string.contact_developer,
         null,
         RowShape.at(rowCount - 1, rowCount),
         true,
-        srcSponsor,
-        Modifier.clickable(srcSponsor, null, onClick = smartisanClick { onSponsorClick() }),
-        titleText = stringResource(R.string.sponsor_title),
+        srcContact,
+        Modifier.clickable(srcContact, null, onClick = smartisanClick { openCoolapkProfile(context) }),
+        titleText = stringResource(R.string.contact_developer),
     ) {
-        StandardRowValue("", arrow = true)
+        StandardRowValue(stringResource(R.string.contact_developer_summary), arrow = true)
     }
 
     if (showTranscodeCacheClear) {
@@ -571,5 +593,33 @@ private fun UpdateInfoRow(
                 maxLines = 1,
             )
         }
+    }
+}
+
+
+/**
+ * [V170] 打开开发者的酷安主页。三层兜底，保证任何机型都点得动：
+ * 1) 酷安 App 深链 coolmarket://u/2395658；
+ * 2) 用酷安包名打开 https 主页（酷安若注册了 App Links 会直接进 App）；
+ * 3) 交给系统浏览器打开 https。
+ */
+private fun openCoolapkProfile(context: android.content.Context) {
+    val pkg = "com.coolapk.market"
+    val candidates = listOf(
+        Triple("coolmarket://u/2395658", pkg, true),
+        Triple("https://www.coolapk.com/u/2395658", pkg, true),
+        Triple("https://www.coolapk.com/u/2395658", null, false),
+    )
+    for ((url, target, pin) in candidates) {
+        val ok = runCatching {
+            context.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).apply {
+                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (pin && target != null) setPackage(target)
+                },
+            )
+            true
+        }.getOrDefault(false)
+        if (ok) return
     }
 }
