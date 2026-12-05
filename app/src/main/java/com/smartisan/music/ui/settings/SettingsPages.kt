@@ -3,12 +3,14 @@ package com.smartisan.music.ui.settings
 import com.smartisan.music.ui.library.libraryTexture
 import com.smartisan.music.ui.theme.monetContentBackground
 import com.smartisan.music.ui.theme.themedAccent
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -758,9 +760,12 @@ internal fun SettingsRootPage(
                             // 自定义秒数输入（1~60 秒）。
                             Row(
                                 Modifier.fillMaxWidth().height(44.dp)
-                                    .smartisanPainterBackground(
-                                        rememberSmartisanDrawablePainter(R.drawable.edit_text_bg)
-                                    ),
+                                    .smartisanPainterBackground(rememberSmartisanDrawablePainter(R.drawable.edit_text_bg))
+                                        .border(
+                                            1.dp,
+                                            colorResource(R.color.setting_item_summary_text_color).copy(alpha = 0.25f),
+                                            RoundedCornerShape(4.dp),
+                                        ),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 val cfField = rememberCursorEndField(cfCustomInput) { cfCustomInput = it }
@@ -903,11 +908,33 @@ internal fun SettingsRootPage(
         // [V163·卡片重排] 诊断与日志从原位置移到「插件管理」与「关于」之间；
         // 转码缓存项已迁入「关于」卡片；本卡新增「日志缓存」行（见下）。
         SettingsSection(R.string.settings_section_diagnostics) {
+            // [V170] 日志记录开关（默认开）：关闭后 AppLog.write 直接返回，不写文件也不再打 logcat。
+            var logEnabled by remember { mutableStateOf(true) }
+            LaunchedEffect(active) {
+                if (active) {
+                    logEnabled = runCatching {
+                        com.smartisan.music.data.settings.UiPrefsStore.logEnabled(context).first()
+                    }.getOrDefault(true)
+                }
+            }
+            SettingsSwitchRow(
+                R.string.log_record_enabled,
+                logEnabled,
+                RowShape.Top,
+                onChange = { on ->
+                    logEnabled = on
+                    scope.launch {
+                        com.smartisan.music.data.settings.UiPrefsStore.setLogEnabled(context, on)
+                        com.smartisan.music.diagnostics.AppLog.enabled = on
+                    }
+                },
+                summary = stringResource(R.string.log_record_summary),
+            )
             SettingsValueRow(
                 R.string.export_logs,
                 stringResource(R.string.export_logs_summary),
                 true,
-                RowShape.Top,
+                RowShape.Middle,
                 {
                     // [1.4.25·R71] 导出日志改为后台执行（原来在主线程 waitFor 导致 ANR），
                     // 加 try/catch 兜底——正在导出时会直接返回 true 被忽略，不弹失败提示。
