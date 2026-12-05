@@ -1280,10 +1280,23 @@ class PlaybackService : MediaLibraryService() {
         ensurePopcornLoop()
         // 1.2.16：转码拦截下沉到 DataSource 层（TranscodingDataSource），
         // 队列装载不再逐首同步转码，主线程零阻塞（方案 B）
+        // [V169·在线流直连] 自定义 HTTP 工厂：
+        //  · setUserAgent(null) 是必须的——DefaultHttpDataSource 会用自身 userAgent 字段
+        //    在应用 DataSpec.httpRequestHeaders **之后**再覆盖 "User-Agent"（字节码已核验），
+        //    而我们 B站必须用桌面 Chrome UA（Android UA 全节点 403），UA 由 DataSpec 注入。
+        //  · 默认头兜底给一个通用 UA，普通 http 直链（无注入头时）不至于空 UA。
+        val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+            .setUserAgent(null)
+            .setDefaultRequestProperties(
+                mapOf("User-Agent" to com.smartisan.music.online.OnlineHttpClient.DEFAULT_UA),
+            )
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(20_000)
+            .setAllowCrossProtocolRedirects(true)
         val mediaSourceFactory = DefaultMediaSourceFactory(
             TranscodingDataSourceFactory(
                 context = this,
-                upstream = DefaultDataSource.Factory(this),
+                upstream = DefaultDataSource.Factory(this, httpFactory),
             ),
             HiResWavExtractorsFactory(),
         )
