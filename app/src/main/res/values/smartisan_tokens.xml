@@ -92,6 +92,9 @@
     <dimen name="smartisan_switch_bar_drawablePadding">3.0dp</dimen>
     <dimen name="smartisan_tabswitch_tabbar_height">@dimen/smartisan_bottom_bar_height</dimen>
     <dimen name="standard_icon_size">36.0dp</dimen>
+    <!-- [V171] 底栏图标专用尺寸：tabbar_*.png 在 xxhdpi 为 80px，1px=1/3dp → 26.7dp。
+         V160 曾误用 standard_icon_size(36dp) 统一，把图标放大了 35%，用户要求恢复原大小。 -->
+    <dimen name="bottom_bar_icon_size">27.0dp</dimen>
     <dimen name="status_bar_height">26.0dp</dimen>
     <dimen name="text_size_act_title">16.0dp</dimen>
     <dimen name="text_size_better">15.0sp</dimen>
