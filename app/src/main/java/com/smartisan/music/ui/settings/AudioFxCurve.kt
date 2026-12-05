@@ -340,12 +340,7 @@ internal fun AudioFxCurve(
                 ) {
                     Row(
                         Modifier.fillMaxWidth().height(44.dp)
-                            .smartisanPainterBackground(rememberSmartisanDrawablePainter(R.drawable.edit_text_bg))
-                                .border(
-                                    1.dp,
-                                    colorResource(R.color.setting_item_summary_text_color).copy(alpha = 0.25f),
-                                    RoundedCornerShape(4.dp),
-                                ),
+                            .smartisanPainterBackground(rememberSmartisanDrawablePainter(R.drawable.edit_text_bg)),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val dbField = rememberCursorEndField(inputDb) { inputDb = it }
