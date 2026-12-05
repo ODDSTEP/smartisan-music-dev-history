@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.smartisan.music.ui.components.smartisanMarquee
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
@@ -205,13 +206,15 @@ private fun CollectionRow(
         Column(Modifier.fillMaxWidth().weight(1f)) {
             BasicText(
                 collection.title,
+                modifier = Modifier.smartisanMarquee(),
                 style = TextStyle(
                     color = colorResource(R.color.setting_item_text_colorlist),
                     fontSize = smartisanTextSize(R.dimen.primary_text_size),
                     platformStyle = PlatformTextStyle(includeFontPadding = true),
                 ),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
             )
             if (collection.trackCount > 0) {
                 BasicText(

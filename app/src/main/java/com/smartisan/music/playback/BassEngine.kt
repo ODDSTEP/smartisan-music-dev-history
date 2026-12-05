@@ -368,7 +368,6 @@ internal object BassEngine {
 
         /** 挂 Freeverb 混响。strength 0..1，0=不挂。 */
         fun setReverb(strength: Float) = BassEngine.withLock {
-            clearReverb()
             if (closed.get() || strength <= 0f) return@withLock
             val fx = BASS.BASS_ChannelSetFX(handle, BASS_FX.BASS_FX_BFX_FREEVERB, 0)
             if (fx == 0) return@withLock
@@ -391,9 +390,6 @@ internal object BassEngine {
             }
             fxHandles.clear()
         }
-
-        /** 清掉混响：识别方式=重建时只保留 EQ，这里简单全清再让调用方重挂。 */
-        private fun clearReverb() { /* 由 clearAllFx 统一处理，见 applyEqAndReverb */ }
 
         /** 一次性应用全部 BASS_FX：EQ + 混响 + 压限 + 声道平衡（避免增量挂 FX 重复）。 */
         fun applyEqAndReverb(

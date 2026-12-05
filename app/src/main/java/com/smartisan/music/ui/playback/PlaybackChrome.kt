@@ -1022,18 +1022,3 @@ internal fun playbackVolumeThumbHit(
     touchPadding: Float,
 ): Boolean = abs(x - (padding + availableWidth * fraction)) <= thumbWidth / 2 + touchPadding
 
-internal fun playbackVolumeTouchProgress(
-    x: Float,
-    padding: Float,
-    availableWidth: Float,
-    grabOffset: Float,
-): Int {
-    val roundedX = x.roundToInt().toFloat()
-    val fraction =
-        when {
-            roundedX < padding -> 0f
-            roundedX > padding + availableWidth -> 1f
-            else -> (roundedX - padding) / availableWidth + grabOffset
-        }
-    return (fraction * 200f).roundToInt().coerceIn(0, 200)
-}

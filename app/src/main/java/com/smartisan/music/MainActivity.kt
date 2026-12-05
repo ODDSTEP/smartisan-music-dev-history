@@ -219,6 +219,13 @@ class MainActivity : AppCompatActivity() {
         consumeLaunchIntent(intent)
     }
 
+    override fun onDestroy() {
+        // 用户正常退出（含返回键退出主 Activity）时清掉会话标记。
+        // 系统杀进程/崩溃不会走到这里，下次会话头会写 prevEndsAbruptly=true。
+        com.smartisan.music.diagnostics.AppLog.markNormalExit()
+        super.onDestroy()
+    }
+
     private fun consumeLaunchIntent(intent: Intent?) {
         val launchIntent = intent ?: return
         if (isPlaybackLaunchIntent(launchIntent) && !isConsumedPlaybackLaunchIntent(launchIntent)) {

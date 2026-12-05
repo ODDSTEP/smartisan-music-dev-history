@@ -23,26 +23,12 @@ object EngineModeStore {
 
     enum class Mode(
         val id: String,
-        val label: String,
-        val summary: String,
         val labelRes: Int,
         val summaryRes: Int,
     ) {
-        OFFICIAL(
-            "official", "双路正式版（推荐）",
-            "常见格式直读零缓存，冷门格式/USB独占自解码，功能最全",
-            R.string.engine_official, R.string.engine_official_summary,
-        ),
-        DIRECT(
-            "direct", "系统直读",
-            "真·系统MediaPlayer出声，零缓存；无USB独占/DSP/浮点WAV",
-            R.string.engine_direct, R.string.engine_direct_summary,
-        ),
-        STREAM(
-            "stream", "流式解码",
-            "冷门格式ffmpeg边解边喂PCM不落盘；seek竞态待实机",
-            R.string.engine_stream, R.string.engine_stream_summary,
-        ),
+        OFFICIAL("official", R.string.engine_official, R.string.engine_official_summary),
+        DIRECT("direct", R.string.engine_direct, R.string.engine_direct_summary),
+        STREAM("stream", R.string.engine_stream, R.string.engine_stream_summary),
     }
 
     private const val PrefName = "engine_mode_settings"

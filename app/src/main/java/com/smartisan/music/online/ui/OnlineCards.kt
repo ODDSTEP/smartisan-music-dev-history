@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.smartisan.music.ui.components.smartisanMarquee
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
@@ -121,24 +122,28 @@ internal fun OnlineTrackCard(
             Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) {
                 BasicText(
                     title,
+                    modifier = Modifier.smartisanMarquee(),
                     style = TextStyle(
                         color = colorResource(R.color.setting_item_text_colorlist),
                         fontSize = smartisanTextSize(R.dimen.primary_text_size),
                         platformStyle = PlatformTextStyle(includeFontPadding = true),
                     ),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
                 )
                 if (!subtitle.isNullOrEmpty()) {
                     BasicText(
                         subtitle,
+                        modifier = Modifier.smartisanMarquee(),
                         style = TextStyle(
                             color = colorResource(R.color.setting_item_summary_text_color),
                             fontSize = 12.sp,
                             platformStyle = PlatformTextStyle(includeFontPadding = true),
                         ),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
                     )
                 }
             }

@@ -14,8 +14,8 @@ import androidx.media3.exoplayer.upstream.Allocator
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 
 /**
- * 1.4.0 缓冲策略 [LoadControl]：删除 1.3.9 遗留的「极速播放 instant」死分支
- * （`instantPlayback` 恒 false，那套 120ms 起播的 DefaultLoadControl 永不生效）。
+ * 1.4.0 缓冲策略 [LoadControl]：1.3.9 的 120ms 极速起播分支已删除，当前只保留
+ * 正式缓冲与转码宽松缓冲两套策略。
  *
  * 保留真保护 [relaxedForTranscode]（表三第 10 项）：当前曲目需要 App 解码
  * （B 版冷门格式转码 / C 版流式管道）时，切到更宽松的缓冲阈值，避免后台/USB 独占下

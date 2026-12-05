@@ -1145,11 +1145,6 @@ private fun MusicAppShellContent(
                                     com.smartisan.music.ui.playback.playPopcornPreview(context)
                                 }
                             },
-                            onAudioFxEnabledChange = { enabled ->
-                                scope.launch {
-                                    playbackSettingsStore.setAudioFxEnabled(enabled)
-                                }
-                            },
                             onAudioFxPresetChange = { preset ->
                                 scope.launch {
                                     playbackSettingsStore.setAudioFxPreset(preset)

@@ -26,7 +26,6 @@ internal fun SettingsPage(
     onScratchEnabledChange: (Boolean) -> Unit,
     onHidePlayerAxisEnabledChange: (Boolean) -> Unit,
     onPopcornSoundEnabledChange: (Boolean) -> Unit,
-    onAudioFxEnabledChange: (Boolean) -> Unit,
     onAudioFxPresetChange: (AudioFxPreset) -> Unit,
     onAudioFxCustomGainDbPointsChange: (List<Float>) -> Unit,
     onArtistSeparatorsChange: (Set<String>) -> Unit,
@@ -108,7 +107,6 @@ internal fun SettingsPage(
                         onClose = {
                             onSecondaryPageChange(null)
                         },
-                        onAudioFxEnabledChange = onAudioFxEnabledChange,
                         onAudioFxPresetChange = onAudioFxPresetChange,
                         onAudioFxCustomGainDbPointsChange = onAudioFxCustomGainDbPointsChange,
                         modifier = Modifier.fillMaxSize(),

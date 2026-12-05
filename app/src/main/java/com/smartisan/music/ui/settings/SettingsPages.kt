@@ -339,7 +339,7 @@ internal fun SettingsRootPage(
             val engineMode by com.smartisan.music.data.settings.EngineModeStore.mode.collectAsState()
             SettingsValueRow(
                 R.string.playback_engine,
-                engineMode.label,
+                stringResource(engineMode.labelRes),
                 true,
                 RowShape.Single,
                 onEngineClick,
@@ -1047,7 +1047,6 @@ internal fun AudioFxSettingsPage(
     active: Boolean,
     playbackSettings: PlaybackSettings,
     onClose: () -> Unit,
-    onAudioFxEnabledChange: (Boolean) -> Unit,
     onAudioFxPresetChange: (AudioFxPreset) -> Unit,
     onAudioFxCustomGainDbPointsChange: (List<Float>) -> Unit,
     modifier: Modifier = Modifier,

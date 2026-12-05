@@ -61,6 +61,11 @@ object AppLog {
      */
     fun sessionStart(context: Context, tag: String = "Boot") {
         init(context)
+        val dir = logsDir ?: return
+        val marker = File(dir, "session_marker.txt")
+        // 上次启动时写下的标记仍在 = 上次没有走到正常退出（被系统杀掉/崩溃/强停）。
+        // 只标记事实，不推测原因；配合 ExitInfoCapture / crash 日志一起看。
+        val prevEndsAbruptly = marker.exists()
         val packageInfo = runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0)
         }.getOrNull()
@@ -73,8 +78,10 @@ object AppLog {
                 "build=${com.smartisan.music.BuildConfig.BUILD_LABEL}\n" +
                 "device=${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})\n" +
                 "sdk=${Build.VERSION.SDK_INT} abis=$abis\n" +
-                "locale=${Locale.getDefault()}",
+                "locale=${Locale.getDefault()}\n" +
+                "prevEndsAbruptly=$prevEndsAbruptly",
         )
+        runCatching { marker.writeText(System.currentTimeMillis().toString()) }
         // 1.3.3：把「用户口语 ↔ 软件功能 ↔ 日志字段」对照表随每份日志包一起落盘，
         // 排障时不用再靠猜「用户说的打碟/摩擦声到底是日志里哪一行」。
         if (glossaryLogged.compareAndSet(false, true)) {
@@ -236,9 +243,18 @@ object AppLog {
         return File(dir, name)
     }
 
+    /** 正常退出时移除标记；下一次会话头才会写 prevEndsAbruptly=false。 */
+    fun markNormalExit() {
+        logsDir?.let { dir -> runCatching { File(dir, "session_marker.txt").delete() } }
+    }
+
     private fun cleanup(dir: File) {
         runCatching {
-            val files = dir.listFiles { f -> f.name.startsWith("app-") } ?: return
+            // crash-*.log 与 app-*.log 同寿命：过去只清 app-，崩溃日志会永久累积。
+            val files =
+                dir.listFiles { f ->
+                    f.name.startsWith("app-") || f.name.startsWith("crash-")
+                } ?: return
             val cutoff = System.currentTimeMillis() - KeepDays * 24L * 3600_000L
             files.filter { it.lastModified() < cutoff }.forEach { it.delete() }
         }
@@ -283,7 +299,7 @@ Decode{ stage=needsTranscode|route engine=official|direct|stream plan=SYSTEM_DIR
   engine=stream   (C测试版) -> 冷门格式ffmpeg边解边喂PCM不落盘；常见格式原始Uri直读零缓存
   plan=SYSTEM_DIRECT  -> App不碰PCM/不落盘/零缓存    plan=TRANSCODE_FLAC -> App自解码FLAC缓存
   plan=STREAM_PCM     -> App自解码流式管道，全程不写磁盘缓存
-SelfCheck/frontend|ffmpeg|audioDecoders|containerSniff -> 启动自检结果，先看这几行再判断「播不了」的根因
+DecodeDiag/frontend|ffmpeg|audioDecoders|containerSniff -> 启动自检结果，先看这几行再判断「播不了」的根因
 ==== State 快照字段说明（一条 State{...} 就是一帧完整现场）====
 op     = 本次发生的操作或事件（人话）      src = 触发来源（类名/入口，区分用户操作与系统回调）
 exclusive      = 当前 UAC 会话是否真独占    exclusivePref = 设置里的 USB 独占开关

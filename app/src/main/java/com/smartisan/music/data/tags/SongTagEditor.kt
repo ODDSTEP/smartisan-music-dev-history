@@ -42,7 +42,12 @@ internal object SongTagEditor {
             if (numericId != null) {
                 Uri.withAppendedPath(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, numericId.toString())
             } else {
-                val filesId = mediaId.removePrefix("f").toLongOrNull() ?: return null
+                val filesId =
+                    mediaId.removePrefix("f").toLongOrNull()
+                        ?: run {
+                            AppLog.w("Tags", "resolve: 非法 mediaId=$mediaId（既非数字也非 f<id>）")
+                            return null
+                        }
                 android.content.ContentUris.withAppendedId(
                     MediaStore.Files.getContentUri("external"),
                     filesId,
@@ -60,7 +65,11 @@ internal object SongTagEditor {
                     if (cursor.moveToFirst()) cursor.getString(0) else null
                 }
             }.getOrNull()
-        return if (path.isNullOrBlank()) null else uri to path
+        if (path.isNullOrBlank()) {
+            AppLog.w("Tags", "resolve: mediaId=$mediaId 查不到真实文件路径，编辑/写回不可用")
+            return null
+        }
+        return uri to path
     }
 
     /** 文件名（带后缀），仅用于展示 */

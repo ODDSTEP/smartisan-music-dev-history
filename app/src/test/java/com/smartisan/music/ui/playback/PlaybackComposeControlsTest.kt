@@ -18,13 +18,6 @@ class PlaybackComposeControlsTest {
     }
 
     @Test
-    fun volumePreservesGrabOffsetAndIntegerProgress() {
-        assertEquals(50, playbackVolumeTouchProgress(154f, 27f, 246f, -4f / 246f))
-        assertEquals(0, playbackVolumeTouchProgress(-1f, 27f, 246f, .1f))
-        assertEquals(100, playbackVolumeTouchProgress(301f, 27f, 246f, -.1f))
-    }
-
-    @Test
     fun ratingUsesPlatformStarBoundaryOffset() {
         assertEquals(0, smartisanRatingAt(-2f, 155f))
         assertEquals(1, smartisanRatingAt(0f, 155f))

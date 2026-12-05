@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.smartisan.music.ui.components.smartisanMarquee
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.PlatformTextStyle
@@ -128,25 +129,28 @@ internal fun OnlineRow(
         }
         BasicText(
             label,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).smartisanMarquee(),
             style = TextStyle(
                 color = smartisanStateColor(R.color.setting_item_text_colorlist, true, pressed, focused = focused),
                 fontSize = smartisanTextSize(R.dimen.primary_text_size),
                 platformStyle = PlatformTextStyle(includeFontPadding = true),
             ),
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
         )
         if (!value.isNullOrEmpty()) {
             BasicText(
                 value,
+                modifier = Modifier.smartisanMarquee(),
                 style = TextStyle(
                     color = smartisanStateColor(R.color.blue_btn_text_color_selector, true, pressed, focused = focused),
                     fontSize = smartisanTextSize(R.dimen.settings_item_tips_text_size),
                     platformStyle = PlatformTextStyle(includeFontPadding = true),
                 ),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
             )
         }
         Image(
@@ -203,26 +207,28 @@ internal fun OnlinePlatformRow(
     ) {
         BasicText(
             label,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).smartisanMarquee(),
             style = TextStyle(
                 color = smartisanStateColor(R.color.setting_item_text_colorlist, true, pressed, focused = focused),
                 fontSize = smartisanTextSize(R.dimen.primary_text_size),
                 platformStyle = PlatformTextStyle(includeFontPadding = true),
             ),
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
         )
         if (value.isNotEmpty()) {
             BasicText(
                 value,
-                modifier = Modifier.padding(end = 2.dp),
+                modifier = Modifier.padding(end = 2.dp).smartisanMarquee(),
                 style = TextStyle(
                     color = smartisanStateColor(R.color.blue_btn_text_color_selector, true, pressed, focused = focused),
                     fontSize = smartisanTextSize(R.dimen.settings_item_tips_text_size),
                     platformStyle = PlatformTextStyle(includeFontPadding = true),
                 ),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
             )
         }
         Image(
@@ -263,14 +269,15 @@ internal fun OnlineTextRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             BasicText(
                 title,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).smartisanMarquee(),
                 style = TextStyle(
                     color = smartisanStateColor(R.color.setting_item_text_colorlist, true, pressed),
                     fontSize = smartisanTextSize(R.dimen.primary_text_size),
                     platformStyle = PlatformTextStyle(includeFontPadding = true),
                 ),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
             )
             if (!trailing.isNullOrEmpty()) {
                 BasicText(
@@ -302,13 +309,15 @@ internal fun OnlineTextRow(
         if (!subtitle.isNullOrEmpty()) {
             BasicText(
                 subtitle,
+                modifier = Modifier.smartisanMarquee(),
                 style = TextStyle(
                     color = colorResource(R.color.setting_item_summary_text_color),
                     fontSize = smartisanTextSize(R.dimen.settings_item_tips_text_size),
                     platformStyle = PlatformTextStyle(includeFontPadding = true),
                 ),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
             )
         }
     }

@@ -1248,7 +1248,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
-        AppLog.sessionStart(this)
+        // 会话头只由 Application 写一次；Service 再写一次会污染「第几次启动」判断。
         // [1.4.40·m4a 无声日志完善] 让 AudioOutputMonitor 能在开播时打印系统音量/静音/路由快照。
         AudioOutputMonitor.attach(this)
         ApeTranscoder.logCacheSummary(this)

@@ -19,7 +19,7 @@ private val PlaybackSubtitleColor: Color
 private val PlaybackTimeColor: Color
     @Composable get() = colorResource(R.color.playing_time_text)
 
-internal const val PlaybackDiscCycleDurationMs = 15_500f
+internal const val PlaybackDiscCycleDurationMs = 15_500L
 internal const val ScratchCycleDurationMs = 1_800f
 internal const val DiscRotationDegrees = 360f
 internal const val ScratchHubDeadZoneRatio = 0.06f
@@ -37,7 +37,7 @@ internal const val ScratchFlingFrameDivisor = 1_700f
 internal const val ScratchPixelFlingDivisor = 40f
 internal const val ScratchWarmupRefreshMs = 3_000L
 internal const val ScratchPlaybackVelocityDegreesPerSecond =
-    DiscRotationDegrees * 1_000f / PlaybackDiscCycleDurationMs
+    DiscRotationDegrees * 1_000f / PlaybackDiscCycleDurationMs.toFloat()
 internal const val CoverPreviewTimeoutMs = 260L
 internal const val CoverPreviewSettleToleranceMs = 24L
 internal const val NeedleSeekSettleHoldTimeoutMs = 900L

@@ -434,7 +434,7 @@ private fun PlaybackCoverPage(
         if (coverDragMode == CoverDragMode.DiscScratch) {
             ScratchCycleDurationMs
         } else {
-            PlaybackDiscCycleDurationMs
+            PlaybackDiscCycleDurationMs.toFloat()
         }
 
     Box(modifier = modifier) {

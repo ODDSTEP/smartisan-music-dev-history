@@ -18,7 +18,7 @@ import java.io.File
  *  3. [selfCheck]      —— 启动自检（ffmpeg / 系统解码器 / 容器 sniff / 各版内核真实调用）；
  *  4. [advise] / [snapshot] —— 错误码人话 + 诊断快照。
  *
- * 1.3.9 的「libVLC 反射探测 / KernelProbe 三内核探测」是纯日志空壳，已随表一删除。
+ * 1.3.9 的 libVLC 反射探测与三内核探测是纯日志空壳，已随表一删除。
  */
 internal object DecodeDiagnostics {
 
@@ -59,11 +59,11 @@ internal object DecodeDiagnostics {
                 val ff = File(nativeDir, "libffmpegbin.so")
                 AppLog.i(
                     TAG,
-                    "SelfCheck/ffmpeg: exists=${ff.exists()} canExec=${ff.canExecute()}" +
+                    "DecodeDiag/ffmpeg: exists=${ff.exists()} canExec=${ff.canExecute()}" +
                         " size=${ff.length()} path=${ff.absolutePath}",
                 )
                 // 各版真实调用自己的内核一次（A 真起播判定 / B 查 ffmpeg 底座 / C 探管道）。
-                AppLog.i(TAG, "SelfCheck/frontend: ${FlavorDecodeFrontend.selfProbe(app, null)}")
+                AppLog.i(TAG, "DecodeDiag/frontend: ${FlavorDecodeFrontend.selfProbe(app, null)}")
                 val codecs =
                     runCatching {
                         MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos
@@ -74,15 +74,15 @@ internal object DecodeDiagnostics {
                                 if (audio.isEmpty()) null else "${info.name}{${audio.joinToString(",")}}"
                             }
                     }.getOrDefault(emptyList())
-                AppLog.i(TAG, "SelfCheck/audioDecoders(${codecs.size}): ${codecs.joinToString(" | ").take(2000)}")
-                AppLog.i(TAG, "SelfCheck/containerSniff: ${sniffContainerSupport()}")
+                AppLog.i(TAG, "DecodeDiag/audioDecoders(${codecs.size}): ${codecs.joinToString(" | ").take(2000)}")
+                AppLog.i(TAG, "DecodeDiag/containerSniff: ${sniffContainerSupport()}")
                 AppLog.i(
                     TAG,
-                    "SelfCheck/device: ${Build.MANUFACTURER} ${Build.MODEL}" +
+                    "DecodeDiag/device: ${Build.MANUFACTURER} ${Build.MODEL}" +
                         " sdk=${Build.VERSION.SDK_INT} abis=${Build.SUPPORTED_ABIS.joinToString(",")}",
                 )
-            }.onFailure { AppLog.e(TAG, "SelfCheck 异常", it) }
-        }, "decode-selfcheck").apply { isDaemon = true }.start()
+            }.onFailure { AppLog.e(TAG, "DecodeDiag 异常", it) }
+        }, "decode-diag").apply { isDaemon = true }.start()
     }
 
     /** MediaExtractor 对代表性冷门魔数的支持度探测：只查能力、不解码、不落盘。 */

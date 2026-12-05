@@ -156,7 +156,7 @@ internal fun SmartisanMoreRootPage(
                 SmartisanMoreShortcutRow(
                     iconRes = R.drawable.more_engine_selector,
                     label = stringResource(R.string.playback_engine),
-                    value = engineMode.label,
+                    value = stringResource(engineMode.labelRes),
                     onClick = { onShortcutClick(SettingsSecondaryPage.Engine) },
                 )
                 SmartisanMoreShortcutRow(
