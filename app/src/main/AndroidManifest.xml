@@ -36,6 +36,18 @@
         android:name="android.hardware.usb.host"
         android:required="false" />
 
+    <!-- [V169·支付跳转] Android 11+ 包可见性：不声明则 resolveActivity/startActivity
+         对微信、支付宝的自定义 scheme 会被系统静默拦截（用户看到「点了没反应」）。
+         只声明实际用到的两个包与 alipays scheme，不做宽泛声明。 -->
+    <queries>
+        <package android:name="com.tencent.mm" />
+        <package android:name="com.eg.android.AlipayGphone" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="alipays" />
+        </intent>
+    </queries>
+
     <application
         android:name=".MusicApplication"
         android:allowBackup="true"
