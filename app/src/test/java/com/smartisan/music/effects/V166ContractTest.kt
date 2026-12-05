@@ -42,12 +42,21 @@ class V166ContractTest {
 
     @Test
     fun `被点曲目须恒占队首使起点恒为零`() {
-        val seg = bridge.substringAfter("val items = buildList", "controller.setMediaItems")
-        assertTrue("队首须先 add 被点曲目", seg.contains("add(targetItem)"))
-        assertTrue("起播点须恒为 0", bridge.contains("controller.setMediaItems(items, 0, 0L)"))
-        // [V167] 被点曲目失败时由第一个成功项顶队首，注释更新为"第一个成功项顶上"
+        // [V169] 起播架构升级：被点曲目单独 setMediaItems 立即起播，其余曲目后台 addMediaItems 追加。
+        // 契约本身不变且更强——队首只有被点曲目、起点恒 0；补队只能 append，无法抢起点。
+        assertTrue("被点曲目须单独成队并起点为 0",
+            bridge.contains("controller.setMediaItems(listOf(targetItem), 0, 0L)"))
+        // 精确取「后台补队」代码段（substringAfter 第二参是缺失返回值，不是结束标记，须用 indexOf 截断）
+        val segStart = bridge.indexOf("// 后台补队：")
+        val segEnd = bridge.indexOf("return OnlineResult.Success(1)", segStart)
+        assertTrue("须能定位后台补队段", segStart >= 0 && segEnd > segStart)
+        val backfill = bridge.substring(segStart, segEnd)
+        assertTrue("后台补队只能 append（addMediaItems），不得再次 setMediaItems 抢队首",
+            backfill.contains("addMediaItems") && !backfill.contains("setMediaItems("))
+        // [V167] 被点曲目失败时由第一个成功项顶队首（顺延路径保留）。
         assertTrue("须说明队首为被点项或首个成功项",
-            bridge.contains("第一个成功项顶上") || bridge.contains("被点曲目成功则恒占队首"))
+            bridge.contains("第一个成功项顶上") || bridge.contains("被点曲目成功则恒占队首") ||
+                bridge.contains("被点曲目失败 → 保持 V167 的顺延逻辑"))
     }
 
     @Test
