@@ -569,18 +569,34 @@ class BiliSource(private val context: Context) : OnlineSource {
             is OnlineResult.Error -> return@withContext OnlineResult.Success(emptyList())
         }
         val subs = v2.optJSONObject("subtitle")?.optJSONArray("subtitles") ?: return@withContext OnlineResult.Success(emptyList())
-        // 优先 ai-zh
+        // [V170·对齐 B站「听视频」] 选轨优先级：UP主上传的中文 > AI 中文 > 其他人工 > 其他。
+        // 旧实现无脑优先 ai-zh：视频同时有人工字幕时，会把 AI 识别的整段口播当歌词（实测 438 行），
+        // 与听视频模式显示的字幕不一致 —— 用户看到的就是「歌词全是错的」。
         var subUrl = ""
+        var pickedLan = ""
+        var bestScore = -1
         for (i in 0 until subs.length()) {
             val s = subs.optJSONObject(i) ?: continue
-            val lan = s.optString("lan")
-            if (lan == "ai-zh" || subUrl.isEmpty()) {
-                val u = s.optString("subtitle_url")
-                if (u.startsWith("//")) subUrl = "https:$u" else subUrl = u
-                if (lan == "ai-zh") break
+            val lan = s.optString("lan").lowercase()
+            val aiStatus = s.optInt("ai_status", 0)
+            val isAi = lan.startsWith("ai-") || aiStatus != 0
+            val isZh = lan.contains("zh")
+            val u0 = s.optString("subtitle_url")
+            if (u0.isEmpty()) continue
+            val score = when {
+                isZh && !isAi -> 40   // UP主上传的中文字幕：与听视频默认显示一致
+                isZh && isAi -> 30    // AI 中文
+                !isAi -> 20           // 其他人工字幕
+                else -> 10
+            }
+            if (score > bestScore) {
+                bestScore = score
+                pickedLan = lan
+                subUrl = if (u0.startsWith("//")) "https:$u0" else u0
             }
         }
         if (subUrl.isEmpty()) return@withContext OnlineResult.Success(emptyList())
+        AppLog.i(TAG, "字幕轨选择: 共${subs.length()}轨 选中=$pickedLan")
         val resp = OnlineHttpClient.get(subUrl, referer = REFERER)
         when (resp) {
             is OnlineResult.Success -> {
