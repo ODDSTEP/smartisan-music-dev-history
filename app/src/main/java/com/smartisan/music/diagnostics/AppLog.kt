@@ -31,6 +31,13 @@ object AppLog {
     private const val KeepDays = 7
     private const val MaxLogBytes = 12L * 1024 * 1024
 
+    /**
+     * [V170] 日志总开关：关闭后 [write] 直接返回 —— 不写文件、也不再输出 logcat。
+     * 冷启动由 UiPrefsStore.applyLogEnabled 落值，设置页切换时同步更新。
+     */
+    @Volatile
+    var enabled: Boolean = true
+
     @Volatile
     private var logsDir: File? = null
 
@@ -219,6 +226,7 @@ object AppLog {
     }
 
     private fun write(level: String, tag: String, message: String) {
+        if (!enabled) return
         Log.println(levelPriority(level), tag, message)
         val dir = logsDir ?: return
         // [1.4.30·R183 坏习惯修正] 行首补一个**单调时钟**毫秒（elapsedRealtime）。
