@@ -340,7 +340,8 @@ class V140ContractTest {
     /** ⑥⑦ 切引擎 1004：新 player 须用独立 LoadControl，不复用旧实例（looper 冲突）。 */
     @Test
     fun `切引擎重建用独立LoadControl根治1004`() {
-        val p = read("playback/PlaybackService.kt")
+        // [审计整改·阶段三#15] 引擎重建方法体迁至 PlaybackEngineDelegate，判据随迁（强度不变）。
+        val p = read("playback/PlaybackEngineDelegate.kt")
         assertTrue("切引擎须新建 DefaultAllocator",
             p.contains("val newAllocator ="))
         assertTrue("切引擎须新建独立 TunableLoadControl",

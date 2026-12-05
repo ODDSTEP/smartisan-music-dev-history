@@ -92,26 +92,26 @@ class PlaybackService : MediaLibraryService() {
     internal var player: Player? = null
 
     /** 1.4.18·切引擎即时生效：重建 player 需要的工厂对象提升为字段，避免只建一次。 */
-    private var engineRenderersFactory: BitPerfectRenderersFactory? = null
-    private var engineMediaSourceFactory: DefaultMediaSourceFactory? = null
-    private var engineAudioAttributes: AudioAttributes? = null
-    private var rebuildingForEngine = false
+    internal var engineRenderersFactory: BitPerfectRenderersFactory? = null
+    internal var engineMediaSourceFactory: DefaultMediaSourceFactory? = null
+    internal var engineAudioAttributes: AudioAttributes? = null
+    internal var rebuildingForEngine = false
 
     /** 1.4.0：normal / relaxed 两套缓冲策略，按是否需 App 解码切换（见 [TunableLoadControl]）。 */
-    private var playbackLoadControl: TunableLoadControl? = null
-    private var mediaLibrarySession: MediaLibrarySession? = null
+    internal var playbackLoadControl: TunableLoadControl? = null
+    internal var mediaLibrarySession: MediaLibrarySession? = null
     internal lateinit var localAudioLibrary: LocalAudioLibrary
     private lateinit var libraryExecutor: ListeningExecutorService
     private lateinit var libraryRefreshExecutor: ListeningExecutorService
     private lateinit var libraryExclusionsStore: LibraryExclusionsStore
     private lateinit var fileScanSettingsStore: FileScanSettingsStore
     private lateinit var playbackSettingsStore: PlaybackSettingsStore
-    private lateinit var playbackStatsRepository: PlaybackStatsRepository
-    private lateinit var playbackSessionStateStore: PlaybackSessionStateStore
-    private var playbackSessionStateCoordinator: PlaybackSessionStateCoordinator? = null
-    private var playbackPlayCountTracker: PlaybackPlayCountTracker? = null
-    private var playbackAudioFxController: PlaybackAudioFxController? = null
-    private var playbackMetadataPreloader: PlaybackMetadataPreloader? = null
+    internal lateinit var playbackStatsRepository: PlaybackStatsRepository
+    internal lateinit var playbackSessionStateStore: PlaybackSessionStateStore
+    internal var playbackSessionStateCoordinator: PlaybackSessionStateCoordinator? = null
+    internal var playbackPlayCountTracker: PlaybackPlayCountTracker? = null
+    internal var playbackAudioFxController: PlaybackAudioFxController? = null
+    internal var playbackMetadataPreloader: PlaybackMetadataPreloader? = null
     private var mediaSessionArtworkBitmapLoader: MediaSessionArtworkBitmapLoader? = null
     private var notificationProvider: ChuiziNotificationProvider? = null
     // [1.4.24·R33 自绘通知] 双轨：custom = 自绘大按钮，system = 系统媒体卡片。
@@ -119,7 +119,7 @@ class PlaybackService : MediaLibraryService() {
     @Volatile private var notificationCustomLayout = true
     private var notificationProgressJob: Job? = null
     private var favoriteRepository: FavoriteSongsRepository? = null
-    private var listeningMemoryStore: ListeningMemoryStore? = null
+    internal var listeningMemoryStore: ListeningMemoryStore? = null
     private var lastMemorizedMediaId: String? = null
     private var playedMsPendingFlush = 0L
     // [1.4.5·清单 5·护栏 G-17] 每次赋值都同步给全局 flow，让设置页能如实显示「开关开了但独占没建立」。
@@ -206,7 +206,7 @@ class PlaybackService : MediaLibraryService() {
      */
     @Volatile internal var notificationPlayRequestedAtMs = 0L
     internal var focusLossRecoveryRunnable: Runnable? = null
-    private val playbackStartFadeController = PlaybackStartFadeController(serviceScope)
+    internal val playbackStartFadeController = PlaybackStartFadeController(serviceScope)
     // [审计整改·阶段三#15] 引擎切换/独占重建委托类（方法体迁出，行为不变）。
     private val engineDelegate = PlaybackEngineDelegate(this)
     // [审计整改·阶段三#15] 通知焦点恢复委托类（方法体迁出，行为不变）。
@@ -216,7 +216,7 @@ class PlaybackService : MediaLibraryService() {
     // [审计整改·阶段三#15] USB 路由/独占委托类（8 个路由方法迁出，行为不变）。
     private val usbRouteDelegate = PlaybackUsbRouteDelegate(this)
     // [1.4.19·S07] 智能过渡控制器：切歌前淡出、切歌后淡入（默认关，开了才生效）。
-    private val smartCrossfadeController = SmartCrossfadeController(serviceScope)
+    internal val smartCrossfadeController = SmartCrossfadeController(serviceScope)
     @Volatile internal var exclusionsSnapshot: LibraryExclusions = LibraryExclusions()
     @Volatile internal var fileScanSettingsSnapshot = FileScanSettings()
     internal val exclusionsReady = CompletableDeferred<LibraryExclusions>()
@@ -584,7 +584,7 @@ class PlaybackService : MediaLibraryService() {
         bufferingWatchdog = null
     }
 
-    private val playbackPolicyPlayerListener = object : Player.Listener {
+    internal val playbackPolicyPlayerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             // [1.4.5·清单 2·G-16] 不让 rebuild 中间态的 playWhenReady 覆盖 App 真实播放意图。
             // 1.4.4 每次 onEvents 都无条件 setPlayerPlaying(player.playWhenReady)，
@@ -632,7 +632,7 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private val audioFxPlayerListener = object : Player.Listener {
+    internal val audioFxPlayerListener = object : Player.Listener {
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
             playbackAudioFxController?.setAudioSessionId(audioSessionId)
         }
@@ -910,7 +910,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** 听歌记忆采集：每首歌第一次真正出声时记一次，播放时长按 30 秒一档累计。 */
-    private val memoryListener = object : Player.Listener {
+    internal val memoryListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (!isPlaying) {
                 flushMemorizedPlayTime()
@@ -928,7 +928,7 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private val playbackStartFadePlayerListener = object : Player.Listener {
+    internal val playbackStartFadePlayerListener = object : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             val playbackPlayer = player ?: return
             playbackStartFadeController.onPlayWhenReadyChanged(playbackPlayer, playWhenReady)
@@ -947,7 +947,7 @@ class PlaybackService : MediaLibraryService() {
      * 并读 USB 独占实际会话状态（不是开关），定位开关与实际不同步。
      * Media3 内部处理音频焦点，这里用状态变化间接反映焦点事件，不改焦点行为。
      */
-    private val usbDiagnosticsPlayerListener = object : Player.Listener {
+    internal val usbDiagnosticsPlayerListener = object : Player.Listener {
         // [1.4.32·B/R182] BUF 缓冲进出帧去重：只在 BUFFERING↔非BUFFERING 边界打，避免刷屏。
         private var lastBufEnter = false
         private var lastBufAtMs = 0L
@@ -1077,7 +1077,7 @@ class PlaybackService : MediaLibraryService() {
      * - 自动播到结尾切下一曲（AUTO）：若上一首已淡出，则给新曲淡入；
      * - 用户暂停：撤销可能进行中的淡出并恢复音量，避免卡在半淡出静音。
      */
-    private val smartCrossfadePlayerListener = object : Player.Listener {
+    internal val smartCrossfadePlayerListener = object : Player.Listener {
         /** [1.4.23] 上一次 transition 的 mediaId，用于区分"真换歌"与队列重建时同一首重复回调。 */
         private var lastTransitionMediaId: String? = null
 
@@ -1160,7 +1160,7 @@ class PlaybackService : MediaLibraryService() {
      * 这里只做探测 + 写 [FormatCache] + 通知 UI 重组，**不 replaceMediaItem**（那会重建
      * MediaSource 造成一次断音）。
      */
-    private val durationBackfillListener = object : Player.Listener {
+    internal val durationBackfillListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (mediaItem == null) return
             backfillDurationAsync(mediaItem.mediaId)
@@ -1656,7 +1656,7 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private fun startMemoryPlayTimeTicker() {
+    internal fun startMemoryPlayTimeTicker() {
         serviceScope.launch {
             while (true) {
                 delay(MemoryPlayTimeTickMs)
@@ -1723,7 +1723,7 @@ class PlaybackService : MediaLibraryService() {
      * 所有 Player 调用都统一切回主线程，避免 AudioSink 回调（播放线程）直接触碰 Player
      * 触发 "Player is accessed on the wrong thread" 致命错误。
      */
-    private fun setNoisySuppression(suppress: Boolean) = usbRouteDelegate.setNoisySuppression(suppress)
+    internal fun setNoisySuppression(suppress: Boolean) = usbRouteDelegate.setNoisySuppression(suppress)
 
     /** UAC 会话建立（由 AudioSink 回调，运行在 ExoPlayer 播放线程） */
     private fun handleUsbExclusiveOpened() = usbRouteDelegate.handleUsbExclusiveOpened()
@@ -1771,223 +1771,13 @@ class PlaybackService : MediaLibraryService() {
      * [1.4.18·切引擎即时生效] 监听引擎模式变化，在同一进程内重建播放内核，无需重启 App。
      * 用 lastMode 快照对比，只在用户真正切换时重建（首次 collect 的当前值不触发）。
      */
-    private fun observeEngineModeChanges() {
-        serviceScope.launch {
-            var lastMode = com.smartisan.music.data.settings.EngineModeStore.current()
-            com.smartisan.music.data.settings.EngineModeStore.mode.collect { mode ->
-                if (mode != lastMode) {
-                    lastMode = mode
-                    withContext(Dispatchers.Main.immediate) {
-                        rebuildPlayerForEngineChange(mode)
-                    }
-                }
-            }
-        }
-    }
+    private fun observeEngineModeChanges() = engineDelegate.observeEngineModeChanges()
 
     /**
      * 重建播放 player 图：保存队列/进度 → 拆除旧图 → 按新引擎建 player → 恢复。
      * 全程在主线程，避免 listener 回调竞态；失败时保留旧图并记日志，绝不让用户陷入"不能播"。
      */
-    private suspend fun rebuildPlayerForEngineChange(mode: com.smartisan.music.data.settings.EngineModeStore.Mode) {
-        if (rebuildingForEngine) return
-        rebuildingForEngine = true
-        AppLog.i("Player", "1.4.18 开始重建播放内核 -> ${mode.id}")
-        try {
-            val renderers = engineRenderersFactory ?: return
-            val sourceFactory = engineMediaSourceFactory ?: return
-            val attrs = engineAudioAttributes ?: return
-            // [1.4.43·切引擎1004根治] 绝不能把旧的 LoadControl 实例复用给新 player：
-            // ExoPlayer 的 DefaultLoadControl 在 onPrepared 时绑定创建它的 player 的 playback
-            // looper，同一个 LoadControl 给两个 looper 不同的 player 用会抛
-            // "Players that share the same LoadControl must share the same playback thread"
-            // → error 1004 → 弹"播放失败"+暂停（真机 03:18/03:20/03:24 各一次）。
-            // 新 player 配全新的 allocator + LoadControl，旧的随 oldPlayer.release() 一起废弃。
-            val newAllocator =
-                androidx.media3.exoplayer.upstream.DefaultAllocator(
-                    true,
-                    androidx.media3.common.C.DEFAULT_BUFFER_SEGMENT_SIZE,
-                )
-            val loadControl = TunableLoadControl(newAllocator)
-            val oldPlayer = player ?: return
-
-            // 1) 保存当前队列、索引、进度、播放意图
-            val savedIndex = oldPlayer.currentMediaItemIndex
-            val savedPosition = oldPlayer.currentPosition
-            val savedPlaying = oldPlayer.playWhenReady
-            val savedRepeat = oldPlayer.repeatMode
-            val savedShuffle = oldPlayer.shuffleModeEnabled
-            // [1.4.25·R66] 直接把旧 player 的 MediaItem 列表抓在手里。
-            // 原因：旧实现只调 coordinator.restoreIfQueueEmpty()，而它是 scope.launch 异步的，
-            // 返回时 newPlayer.mediaItemCount 还是 0 → seekTo/play 全被 if 拦掉，
-            // 用户看到的就是"切引擎后歌没了、进度也没了"。MediaItem 是不可变值对象，
-            // oldPlayer.release() 之后依然可用，这里同步 setMediaItems 才能真正接上。
-            val savedItems = ArrayList<androidx.media3.common.MediaItem>(oldPlayer.mediaItemCount)
-            for (i in 0 until oldPlayer.mediaItemCount) {
-                savedItems.add(oldPlayer.getMediaItemAt(i))
-            }
-            runCatching { playbackSessionStateCoordinator?.saveNow() }
-
-            // [1.4.20·问题3] 切引擎前彻底归还 USB 设备：oldPlayer.release() 只走 close(reset=false)，
-            // 内核驱动不会重绑 → 带麦声卡的麦克风/其它 App 媒体声一直失效。切引擎是独占会话的
-            // 真实终点，必须做一次 USB reset（等效重新插拔），把声卡完整还给系统。
-            // 新引擎若仍需独占，会在 configure 时重新 open，不受影响。
-            if (UsbDac.isActive) {
-                AppLog.i("Usb", "1.4.20 切引擎：归还 USB 设备并复位（恢复麦克风/系统媒体声）")
-                UsbDac.closeQuietly(reset = true)
-                usbExclusiveActive = false
-                usbRouteLogged = false
-                setNoisySuppression(true)
-                AudioOutputRouter.setPreferredDevice(null)
-            }
-
-            // 2) 拆除依赖组件
-            playbackMetadataPreloader?.stop()
-            playbackMetadataPreloader = null
-            // [1.4.28] 必须抓局部引用再置 null：旧写法 launch 后才置 null，
-            // 协程真正执行时字段已是 null，未满阈值的时长/次数根本没 flush。
-            val trackerToFlush = playbackPlayCountTracker
-            playbackPlayCountTracker = null
-            if (trackerToFlush != null) {
-                // [1.4.29·R127] 必须回主线程：stopAndFlush() 第一行 syncPlaybackClock()
-                // 就读 player.currentMediaItem / isPlaying，末尾还要 removeListener。
-                // 1.4.28 为修「协程执行时字段已置 null」额外加的 Dispatchers.IO 把这段挪到
-                // worker 线程，ExoPlayer 线程校验直接抛 IllegalStateException → 切任意引擎必崩。
-                // serviceScope 本身是 Main.immediate；flushCountsSynchronously 里的 Room
-                // 事务内部自带 IO executor，不会卡主线程。
-                runCatching {
-                    serviceScope.launch { trackerToFlush.stopAndFlush() }
-                }
-            }
-            playbackSessionStateCoordinator?.stop()
-            playbackSessionStateCoordinator = null
-            listeningMemoryStore?.let { oldPlayer.removeListener(memoryListener) }
-            oldPlayer.removeListener(audioFxPlayerListener)
-            oldPlayer.removeListener(playbackPolicyPlayerListener)
-            oldPlayer.removeListener(playbackStartFadePlayerListener)
-            oldPlayer.removeListener(durationBackfillListener)
-            runCatching { playbackStartFadeController.release(oldPlayer) }
-            playbackAudioFxController?.release()
-            playbackAudioFxController = null
-            oldPlayer.release()
-
-            // 3) 按新引擎重建 player
-            val newPlayer = FlavorPlaybackEngine.buildPlayer(
-                context = this,
-                renderersFactory = renderers,
-                mediaSourceFactory = sourceFactory,
-                loadControl = loadControl,
-                audioAttributes = attrs,
-            )
-            // 字段指向新内核的 LoadControl（后续 setRelaxedForTranscode 等按新 player 生效）
-            playbackLoadControl = loadControl
-            player = newPlayer
-            newPlayer.repeatMode = savedRepeat
-            newPlayer.shuffleModeEnabled = savedShuffle
-
-            // 4) 重新绑定 listener 与音效控制器
-            newPlayer.addListener(audioFxPlayerListener)
-            newPlayer.addListener(playbackPolicyPlayerListener)
-            newPlayer.addListener(playbackStartFadePlayerListener)
-            newPlayer.addListener(usbDiagnosticsPlayerListener) // [v19·USB日志补全] 状态机/config快照观测
-            newPlayer.addListener(durationBackfillListener)
-            newPlayer.addListener(smartCrossfadePlayerListener)
-            playbackAudioFxController = PlaybackAudioFxController().also { controller ->
-                controller.setAudioSessionId(newPlayer.audioSessionId)
-            }
-            (newPlayer as? androidx.media3.exoplayer.ExoPlayer)
-                ?.addAnalyticsListener(PlaybackDiagnosticsListener { this })
-
-            // 5) 重建依赖组件
-            listeningMemoryStore = ListeningMemoryStore(this)
-            newPlayer.addListener(memoryListener)
-            startMemoryPlayTimeTicker()
-            playbackMetadataPreloader = PlaybackMetadataPreloader(
-                context = this, player = newPlayer, scope = serviceScope,
-            ).also { it.start() }
-            playbackPlayCountTracker = PlaybackPlayCountTracker(
-                player = newPlayer, repository = playbackStatsRepository, scope = serviceScope,
-                onPlayCountChanged = { scheduleStatsLibraryRefresh() },
-            ).also { it.start() }
-            playbackSessionStateCoordinator = PlaybackSessionStateCoordinator(
-                player = newPlayer,
-                stateStore = playbackSessionStateStore,
-                scope = serviceScope,
-                canLoadLibraryItems = { hasAudioPermission() },
-                loadLibraryItemsByQueueKeys = { keys -> getAudioItemsByQueueKeys(keys) },
-            ).also { it.start() }
-
-            // 6) 会话换到新 player（通知/控制面无感）
-            mediaLibrarySession?.setPlayer(
-                PlaybackStartFadePlayer(newPlayer, playbackStartFadeController, smartCrossfadeController),
-            )
-            refreshNotificationButtons()
-
-            // 7) 恢复队列与播放意图
-            // [1.4.25·R66] 优先用第 1 步抓下来的 MediaItem 列表做同步恢复：
-            // setMediaItems + prepare 都是同步生效的，紧接着 seekTo 才有对象可 seek。
-            // 队列真的空（比如启动即切引擎、快照还没加载）时才退回 coordinator 的异步快照恢复。
-            var restoredSynchronously = false
-            if (savedItems.isNotEmpty()) {
-                val idx = savedIndex.coerceIn(0, savedItems.lastIndex)
-                val pos = if (idx == savedIndex) savedPosition.coerceAtLeast(0L) else 0L
-                runCatching {
-                    newPlayer.pause()
-                    newPlayer.setMediaItems(savedItems, idx, pos)
-                    newPlayer.prepare()
-                    restoredSynchronously = true
-                }.onFailure {
-                    AppLog.w("Player", "1.4.25 切引擎同步恢复队列失败，退回快照恢复: ${it.message}")
-                }
-            }
-            if (!restoredSynchronously && newPlayer.mediaItemCount == 0 && savedIndex >= 0 && savedPosition >= 0) {
-                runCatching {
-                    playbackSessionStateCoordinator?.restoreIfQueueEmpty()
-                    if (newPlayer.mediaItemCount > 0) {
-                        val idx = savedIndex.coerceAtMost(newPlayer.mediaItemCount - 1)
-                        newPlayer.seekTo(idx, savedPosition)
-                    }
-                }
-            }
-            // [1.4.25·R67a] 恢复后是否自动续播由设置项决定，默认"暂停"（保持用户手动点播放）。
-            // 只有用户在设置里打开"切引擎后自动续播"，且切之前本来就在放，才继续播。
-            val autoPlayAfterRestore =
-                com.smartisan.music.data.settings.EngineModeStore.restoreAutoPlay.value
-            if (newPlayer.mediaItemCount > 0) {
-                if (savedPlaying && autoPlayAfterRestore) {
-                    newPlayer.play()
-                    AppLog.i("Player", "1.4.25 切引擎恢复后自动续播（设置已开启）")
-                } else {
-                    AppLog.i(
-                        "Player",
-                        "1.4.25 切引擎恢复后保持暂停 autoPlay=$autoPlayAfterRestore savedPlaying=$savedPlaying",
-                    )
-                }
-            }
-            AppLog.i(
-                "Player",
-                "1.4.18 播放内核重建完成 engine=${mode.id} items=${newPlayer.mediaItemCount}" +
-                    " idx=$savedIndex pos=$savedPosition playing=$savedPlaying" +
-                    " syncRestored=$restoredSynchronously autoPlay=$autoPlayAfterRestore",
-            )
-        } catch (t: Throwable) {
-            AppLog.w("Player", "1.4.18 播放内核重建失败，保留现状: ${t.message}")
-        } finally {
-            rebuildingForEngine = false
-            // [1.4.42·切引擎独占掉] 切引擎前主动 reset 归还 USB 设备（2184 行）会把独占关掉，
-            // usbExclusiveActive 置 false；新内核 configure 时并未自动重开 UAC（日志实证
-            // 切完停在 route=SHARED、开关 exclusivePref 仍 true）。延迟一个重绑窗口后，若用户
-            // 仍开着独占开关却没真独占，复用 refreshUsbRoute 的完整恢复逻辑（forceReopen +
-            // rebuild 兜底 + watchdog），把独占重建回来。延迟是等 X03 reset 窗口稳定，避开
-            // 刚 reset 时的 NO_DEVICE；prefChanged=true 让它走"用户开关"路径强制重算。
-            if (usbExclusivePref && !usbExclusiveActive) {
-                // [1.4.43] 旧的 600ms 一次性 refreshUsbRoute 在真机上失败：reset 后 DAC 重枚举
-                // 窗口更长，600ms 时 deviceList 仍空（dacFound=false → NO_DEVICE → 独占没重建）。
-                // 改为轮询等待 DAC 重新出现，必要时重弹 USB 授权框，拿到后再重建独占。
-                restoreExclusiveAfterEngineChange()
-            }
-        }
-    }
+    private suspend fun rebuildPlayerForEngineChange(mode: com.smartisan.music.data.settings.EngineModeStore.Mode) = engineDelegate.rebuildPlayerForEngineChange(mode)
 
     /**
      * [1.4.43·第八点切引擎独占重建] 切引擎前主动 reset 归还 USB，重枚举窗口比旧的 600ms 更长。
@@ -2439,7 +2229,7 @@ class PlaybackService : MediaLibraryService() {
         pendingPlaybackStartFuture = null
     }
 
-    private suspend fun getAudioItemsByQueueKeys(queueKeys: List<PlaybackQueueSnapshotItem>): List<MediaItem> = queueResolver.getAudioItemsByQueueKeys(queueKeys)
+    internal suspend fun getAudioItemsByQueueKeys(queueKeys: List<PlaybackQueueSnapshotItem>): List<MediaItem> = queueResolver.getAudioItemsByQueueKeys(queueKeys)
 
     private fun createSessionActivityPendingIntent(): PendingIntent {
         return PendingIntent.getActivity(
@@ -2813,7 +2603,7 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private fun scheduleStatsLibraryRefresh() {
+    internal fun scheduleStatsLibraryRefresh() {
         serviceScope.launch(Dispatchers.Main.immediate) {
             pendingStatsLibraryRefreshJob?.cancel()
             pendingStatsLibraryRefreshJob = serviceScope.launch(Dispatchers.Main.immediate) {
