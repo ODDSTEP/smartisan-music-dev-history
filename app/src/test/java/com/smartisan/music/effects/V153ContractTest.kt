@@ -129,7 +129,7 @@ class V153ContractTest {
 
     @Test
     fun `双播放器预览交接机制存在`() {
-        val ctrl = read("java/com/smartisan/music/ui/playback/ScratchSoundController.kt")
+        val ctrl = read("java/com/smartisan/music/playback/ScratchSoundController.kt")
         assertTrue("须有自由滑行标志", ctrl.contains("private var freewheel"))
         assertTrue("须有落点交接保持方法", ctrl.contains("fun holdPreviewForHandoff"))
         assertTrue("空闲归零须跳过 freewheel", ctrl.contains("if (scratchActive && !freewheel)"))

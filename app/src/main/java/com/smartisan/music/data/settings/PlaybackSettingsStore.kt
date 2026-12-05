@@ -2,6 +2,7 @@ package com.smartisan.music.data.settings
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
+import com.smartisan.music.diagnostics.AppLog
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -28,11 +29,8 @@ data class PlaybackSettings(
     // 1.3.2 当时在 .kt 里搜不到中文字面量就推理成「功能没注册」，其实是名字在
     // strings.xml 里（R.string.popcorn_sound），功能与 20 个 y_*.ogg 采样一直都在。
     val popcornSoundEnabled: Boolean = false,
-    // [1.4.20·摒弃均衡器开关] 用户要求「原声就是原声、预设就是预设，自己调没有开关状态」。
-    // 原先默认 false 形成隐藏总闸：UI 已隐藏开关，预设行却因 fxUsable 依赖本字段全灰，
-    // 而唯一置 true 的途径又是点预设 → 死锁。现默认 true，DSP 恒可用、原声靠全平曲线
-    // 自然表现，字段本身保留（其它模块仍读它）。
-    val audioFxEnabled: Boolean = true,
+    // [审计整改] 已摒弃的 audioFxEnabled 隐藏总闸彻底移除：EQ/DSP 恒可用，
+    // 「原声」由全平曲线自然表达，不再留一个界面上找不到、却能静默关闭音效的字段。
     val audioFxPreset: AudioFxPreset = AudioFxPreset.Original,
     /**
      * [1.4.18·均衡器] 选中的 Salt V4 / AutoEQ 耳机预设 key。
@@ -290,8 +288,6 @@ class PlaybackSettingsStore(
                 hidePlayerAxisEnabled = preferences[HidePlayerAxisEnabledKey] ?: false,
                 moreIconAsLyricsEnabled = preferences[MoreIconAsLyricsEnabledKey] ?: false,
                 popcornSoundEnabled = preferences[PopcornSoundEnabledKey] ?: false,
-                // [1.4.20] 默认 true：无隐藏总闸，DSP 恒可用；原声靠全平曲线表现，不靠 false 关掉。
-                audioFxEnabled = preferences[AudioFxEnabledKey] ?: true,
                 audioFxPreset = AudioFxPreset.fromPreference(preferences[AudioFxPresetKey]),
                 eqPresetKey = preferences[EqPresetKeyKey] ?: "",
                 audioFxCustomGainDbPoints = parseAudioFxCustomGainDbPoints(
@@ -364,20 +360,6 @@ class PlaybackSettingsStore(
         setBoolean(PopcornSoundEnabledKey, enabled)
     }
 
-    suspend fun setAudioFxEnabled(enabled: Boolean) {
-        context.playbackSettingsDataStore.edit { preferences ->
-            preferences[AudioFxEnabledKey] = enabled
-            // 1.2.26：旧版选过「原声」后 preset 被写成 Original、enabled 被写成 false；
-            // 用户再打开开关时 preset 仍是 Original，曲线全平 → 「开关开了却没有任何效果」。
-            // 这里在开启时兜底落到 Custom（用户自己调的那条曲线，默认值很温和），
-            // 用户随后可以直接改预设。
-            val current = AudioFxPreset.fromPreference(preferences[AudioFxPresetKey])
-            if (enabled && current == AudioFxPreset.Original) {
-                preferences[AudioFxPresetKey] = AudioFxPreset.Custom.preferenceValue
-            }
-        }
-    }
-
     suspend fun setUsbExclusiveEnabled(enabled: Boolean) {
         setBoolean(UsbExclusiveEnabledKey, enabled)
     }
@@ -389,34 +371,34 @@ class PlaybackSettingsStore(
     suspend fun setAudioFxPreset(preset: AudioFxPreset) {
         context.playbackSettingsDataStore.edit { preferences ->
             preferences[AudioFxPresetKey] = preset.preferenceValue
-            preferences[AudioFxEnabledKey] = preset != AudioFxPreset.Original
             // [1.4.18] 选内置预设时清空耳机预设 key，避免两者叠加。
             preferences[EqPresetKeyKey] = ""
         }
+        logSetting("audio_fx_preset", preset.preferenceValue)
     }
 
     /** [1.4.18·均衡器] 选中 V4/AutoEQ 耳机预设；空 key = 回到内置原声。 */
     suspend fun setEqPresetKey(key: String) {
         context.playbackSettingsDataStore.edit { preferences ->
             preferences[EqPresetKeyKey] = key
-            preferences[AudioFxEnabledKey] = key.isNotBlank()
             if (key.isBlank()) {
                 preferences[AudioFxPresetKey] = AudioFxPreset.Original.preferenceValue
             }
         }
+        logSetting("eq_preset_key", key.ifBlank { "原声" })
     }
 
     suspend fun setAudioFxCustomGainDbPoints(gains: List<Float>) {
         context.playbackSettingsDataStore.edit { preferences ->
             preferences[AudioFxCustomGainDbPointsKey] = serializeAudioFxCustomGainDbPoints(gains)
             preferences[AudioFxPresetKey] = AudioFxPreset.Custom.preferenceValue
-            preferences[AudioFxEnabledKey] = true
         }
+        logSetting("audio_fx_custom_gain_db_points", "${normalizeAudioFxGainDbPoints(gains).size} 段")
     }
 
     /**
      * [1.4.23·混响解耦] 混响强度独立持久化，**绝不再改动 EQ 预设/音效总闸**。
-     * 旧版这里在选弱/中/强且音效未开时，把 Original 强制翻成 Custom 并打开 audioFxEnabled，
+     * 旧版这里在选弱/中/强且音效未开时，会把 Original 强制翻成 Custom 并动总闸，
      * 于是"选混响 → 上面 EQ 自动跳自定义""恢复原声 → 混响跟着失效"——用户以为混响没开。
      * DSP 侧 PcmDsp.configure 早已用 reverbExplicitlyEnabled/anyEffectActive 支持
      * "原声 + 独立混响"，混响只需写自己的 key 即可生效，不需要借用 EQ 总闸。
@@ -425,6 +407,16 @@ class PlaybackSettingsStore(
         context.playbackSettingsDataStore.edit { preferences ->
             preferences[AudioFxReverbModeKey] = mode.preferenceValue
         }
+        logSetting("audio_fx_reverb_mode", mode.preferenceValue)
+    }
+
+    /**
+     * [审计整改] 所有设置写入统一经这里落一帧 State：key.name=新值。
+     * 1.4.20 之后新增的 20+ 个开关过去在日志里完全隐形，用户说"开了压限器却闪退"
+     * 时无从对账；现在每个开关的设置动作都能直接 grep 到。
+     */
+    private fun logSetting(key: String, value: Any?) {
+        AppLog.state("SET", "播放设置变更", "PlaybackSettingsStore", mapOf(key to (value ?: "-")))
     }
 
     private suspend fun setBoolean(
@@ -434,6 +426,7 @@ class PlaybackSettingsStore(
         context.playbackSettingsDataStore.edit { preferences ->
             preferences[key] = value
         }
+        logSetting(key.name, value)
     }
 
     private suspend fun setInt(
@@ -443,6 +436,7 @@ class PlaybackSettingsStore(
         context.playbackSettingsDataStore.edit { preferences ->
             preferences[key] = value
         }
+        logSetting(key.name, value)
     }
 }
 
@@ -466,13 +460,10 @@ private val ScratchEnabledKey = booleanPreferencesKey("scratch_enabled")
 private val HidePlayerAxisEnabledKey = booleanPreferencesKey("hide_player_axis_enabled")
 private val MoreIconAsLyricsEnabledKey = booleanPreferencesKey("more_icon_as_lyrics_enabled")
 private val PopcornSoundEnabledKey = booleanPreferencesKey("popcorn_sound_enabled")
-private val AudioFxEnabledKey = booleanPreferencesKey("audio_fx_enabled")
 private val AudioFxPresetKey = stringPreferencesKey("audio_fx_preset")
 private val EqPresetKeyKey = stringPreferencesKey("eq_preset_key")
 private val AudioFxCustomGainDbPointsKey = stringPreferencesKey("audio_fx_custom_gain_db_points")
 private val AudioFxReverbModeKey = stringPreferencesKey("audio_fx_reverb_mode")
-private val VolumeNormalizationGainDbKey =
-    androidx.datastore.preferences.core.intPreferencesKey("volume_normalization_gain_db")
 private val UsbExclusiveEnabledKey = booleanPreferencesKey("usb_exclusive_enabled")
 private val PlugAutoResumeEnabledKey = booleanPreferencesKey("plug_auto_resume_enabled")
 private val ExcludeDsdEnabledKey = booleanPreferencesKey("exclude_dsd_enabled")

@@ -60,7 +60,6 @@ import com.smartisan.music.data.settings.PlaybackSettingsStore
 import com.smartisan.music.data.settings.UiSettingsStore
 import com.smartisan.music.data.settings.EngineModeStore
 import com.smartisan.music.diagnostics.AppLog
-import com.smartisan.music.ui.playback.VinylPopcornSoundController
 import com.smartisan.music.diagnostics.DecodeDiagnostics
 import com.smartisan.music.diagnostics.PlaybackDiagnostics
 import com.smartisan.music.platform.media.AudioFormatProbe

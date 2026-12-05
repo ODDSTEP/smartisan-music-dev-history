@@ -66,7 +66,7 @@ internal class PlaybackAudioFxController {
             releaseEffects()
             return
         }
-        val preset = settings.activeAudioFxPreset()
+        val preset = settings.audioFxPreset
         // [1.4.17·普通模式DSP] 官方/流式引擎（ExoPlayer）已在 DefaultAudioSink 注入自研
         // PcmDsp AudioProcessor，EQ/低音/混响由它在 PCM 域统一处理。此处必须禁用系统
         // Equalizer/BassBoost，否则同一份设置驱动两套 EQ 叠加，频响失真、增益翻倍、声音发闷。
@@ -196,10 +196,6 @@ internal class PlaybackAudioFxController {
             runCatching { effect.release() }
         }
         bassBoost = null
-    }
-
-    private fun PlaybackSettings.activeAudioFxPreset(): AudioFxPreset {
-        return if (audioFxEnabled) audioFxPreset else AudioFxPreset.Original
     }
 
     private fun interpolateGainDb(

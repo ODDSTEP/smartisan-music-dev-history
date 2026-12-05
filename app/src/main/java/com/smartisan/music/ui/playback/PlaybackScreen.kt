@@ -63,6 +63,8 @@ import com.smartisan.music.playback.EmbeddedLyrics
 import com.smartisan.music.playback.LocalAudioLibrary
 import com.smartisan.music.playback.LocalPlaybackController
 import com.smartisan.music.playback.PlaybackIntentAudit
+import com.smartisan.music.playback.ScratchSoundController
+import com.smartisan.music.playback.VinylPopcornSoundController
 import com.smartisan.music.playback.PopcornScheduler
 import com.smartisan.music.playback.NowPlayingLyricsRepository
 import com.smartisan.music.playback.PlaybackFormatBus

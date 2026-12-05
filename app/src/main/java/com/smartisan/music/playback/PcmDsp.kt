@@ -206,9 +206,9 @@ internal object PcmDsp {
     fun configure(settings: PlaybackSettings) {
         val preset = settings.audioFxPreset
         val salt = settings.activeEqBands()
-        useSaltEq = settings.audioFxEnabled && !salt.isNullOrEmpty()
+        useSaltEq = !salt.isNullOrEmpty()
         activeSaltBands = if (useSaltEq) salt!! else emptyList()
-        enabled = settings.audioFxEnabled && (useSaltEq || preset != AudioFxPreset.Original)
+        enabled = useSaltEq || preset != AudioFxPreset.Original
         gainsDb = settings.activeAudioFxGainDbPoints().copyOf()
         // [闭环核查] EQ 链激活状态（原声=全平曲线，天然直通）。
         surroundAmount = when (preset) {
@@ -257,8 +257,8 @@ internal object PcmDsp {
         // [1.4.20·P0/P1] 增益监测开关 + BASS DSP 回退开关（修审计#8死开关）。
         GainMonitor.enabled = settings.gainMeterEnabled
         BassDspConfig.bassDspEnabled = settings.bassDspEnabled
-        // [1.4.20·P1] 音效全家桶：各自独立开关，不依赖均衡器的 audioFxEnabled——
-        // 否则用户选「原声」（audioFxEnabled=false）后开压限器会毫无反应（闭环核查发现的细节 bug）。
+        // [1.4.20·P1] 音效全家桶：各自独立开关，不再依赖已废除的均衡器总闸——
+        // 否则用户选「原声」后开压限器会毫无反应（闭环核查发现的细节 bug）。
         compressorEnabled = settings.compressorEnabled
         compressorStrength = (settings.compressorStrength.coerceIn(0, 100)) / 100f
         channelBalance = settings.channelBalance.coerceIn(-100, 100) / 100f

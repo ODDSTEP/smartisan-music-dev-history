@@ -1,4 +1,4 @@
-package com.smartisan.music.ui.playback
+package com.smartisan.music.playback
 
 import android.content.Context
 import android.content.res.AssetFileDescriptor
@@ -10,7 +10,6 @@ import android.media.MediaFormat
 import android.media.SoundPool
 import com.smartisan.music.R
 import com.smartisan.music.diagnostics.AppLog
-import com.smartisan.music.playback.UsbExclusiveSinkRef
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

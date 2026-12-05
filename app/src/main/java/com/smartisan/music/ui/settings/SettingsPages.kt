@@ -1052,7 +1052,7 @@ internal fun AudioFxSettingsPage(
     modifier: Modifier = Modifier,
 ) {
     // [1.4.20·摒弃开关] 没有开关状态，它用什么就是什么：当前预设即 audioFxPreset。
-    // 原声对应全平曲线，天然「原声就是原声」，不再用 audioFxEnabled 兜回 Original。
+    // 原声对应全平曲线，天然「原声就是原声」，不再靠隐藏总闸兜回 Original。
     val preset = playbackSettings.audioFxPreset
     // [1.4.18·均衡器] 选中的耳机预设 key（V4/AutoEQ），非空时优先于内置 preset。
     val selectedEqKey = playbackSettings.eqPresetKey
@@ -1071,7 +1071,7 @@ internal fun AudioFxSettingsPage(
     val directEngine = engineModeHere == com.smartisan.music.data.settings.EngineModeStore.Mode.DIRECT
     // [v20·零损失] EQ 会破坏逐字节直传，零损失开启时整页 EQ 置灰。
     val zeroLossEq by com.smartisan.music.data.settings.UsbZeroLossStore.enabled.collectAsState()
-    // [1.4.20·摒弃开关] fxUsable 不再依赖 audioFxEnabled（那是已摒弃的隐藏总闸），
+    // [1.4.20·摒弃开关] fxUsable 不再依赖隐藏总闸（该字段已彻底删除），
     // 由引擎能力 + 零损失共同决定：DIRECT 无 PCM 或零损失模式下置灰并给出说明。
     val fxUsable = !directEngine && !zeroLossEq
 

@@ -1142,7 +1142,7 @@ private fun MusicAppShellContent(
                                 }
                                 // [v18·#114] 开关从关→开立即试听一次爆豆音，让用户确认生效。
                                 if (enabled) {
-                                    com.smartisan.music.ui.playback.playPopcornPreview(context)
+                                    com.smartisan.music.playback.playPopcornPreview(context)
                                 }
                             },
                             onAudioFxPresetChange = { preset ->

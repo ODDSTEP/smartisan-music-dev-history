@@ -67,6 +67,8 @@ class MusicApplication : Application() {
         ColorThemeStore.initialize(this)
         // [1.4.23·莫奈取色] 载入独立开关。[1.4.28] 取色不走壁纸，refresh() 为 no-op。
         com.smartisan.music.data.settings.MonetStore.initialize(this)
+        // [审计整改] EQ 预设表已迁到 assets，冷启动时一次性加载，后续只读缓存。
+        com.smartisan.music.data.settings.SaltEqCatalog.initialize(this)
         if (com.smartisan.music.data.settings.MonetStore.current()) {
             Thread { com.smartisan.music.ui.theme.MonetColors.refresh(this) }
                 .apply { isDaemon = true; name = "monet-extract" }

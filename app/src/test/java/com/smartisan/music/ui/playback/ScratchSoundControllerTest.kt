@@ -1,4 +1,4 @@
-package com.smartisan.music.ui.playback
+package com.smartisan.music.playback
 
 import android.media.AudioFormat
 import java.nio.ByteBuffer

@@ -1,4 +1,4 @@
-package com.smartisan.music.ui.playback
+package com.smartisan.music.playback
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -9,8 +9,6 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import android.os.SystemClock
-import com.smartisan.music.playback.ApeTranscoder
-import com.smartisan.music.playback.UsbExclusiveSinkRef
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

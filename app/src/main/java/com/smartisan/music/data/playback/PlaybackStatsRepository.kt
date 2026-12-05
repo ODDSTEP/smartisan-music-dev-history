@@ -38,8 +38,14 @@ class PlaybackStatsRepository private constructor(
 
     /**
      * 全量播放次数实时流（mediaId → playCount）。
-     * 1.2.23：歌曲页据此显示/排序「实时」播放次数，与「理解记忆」同源（均落 Room playback_stats），
-     * 不再依赖扫描时写入 MediaItem extras 的静态快照，从而一点击即 +1 并即时刷新。
+     *
+     * 1.2.23：歌曲页/搜索页/收藏页据此显示并排序「实时」播放次数，不再依赖扫描时
+     * 写入 MediaItem extras 的静态快照，从而一点击即 +1 并即时刷新。
+     *
+     * [审计整改·职责边界] 本仓库是**逐曲播放次数**的唯一真相源（Room playback_stats）。
+     * `ListeningMemoryStore`（DataStore listening_memory）负责的是**听歌统计含时间戳**
+     * （总时长/高解析占比/热门艺人专辑），两者统计口径不同、写入时机不同，不是同一份数据，
+     * 也不要求数值相等。旧注释写「与理解记忆同源」是错的，已修正。
      */
     val statsFlow: Flow<Map<String, Long>> =
         playbackStatsDao.observeStats().map { rows ->
