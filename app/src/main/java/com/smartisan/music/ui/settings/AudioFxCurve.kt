@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -339,9 +340,12 @@ internal fun AudioFxCurve(
                 ) {
                     Row(
                         Modifier.fillMaxWidth().height(44.dp)
-                            .smartisanPainterBackground(
-                                rememberSmartisanDrawablePainter(R.drawable.edit_text_bg)
-                            ),
+                            .smartisanPainterBackground(rememberSmartisanDrawablePainter(R.drawable.edit_text_bg))
+                                .border(
+                                    1.dp,
+                                    colorResource(R.color.setting_item_summary_text_color).copy(alpha = 0.25f),
+                                    RoundedCornerShape(4.dp),
+                                ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val dbField = rememberCursorEndField(inputDb) { inputDb = it }
