@@ -17,7 +17,7 @@
     <string name="tab_more">More</string>
     <string name="volume_normalization">Volume normalization</string>
     <string name="export_logs">Export logs</string>
-    <string name="export_logs_summary">Pack and share runtime logs</string>
+    <string name="export_logs_summary">Pack the logs, then pick your mail app — the recipient is pre-filled</string>
     <string name="export_logs_failed">Logs empty or export failed</string>
     <string name="transcode_cache">Transcode cache</string>
     <string name="transcode_cache_clear_confirm">Clear transcode cache?</string>
