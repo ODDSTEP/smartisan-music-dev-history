@@ -68,7 +68,10 @@ internal fun MusicBottomBar(
                 Modifier.fillMaxWidth()
                     .then(if (scrollable) Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)
             ) {
-                destinations.forEach { destination ->
+                // [V171] 用户定规：「更多」必须固定最右，其他图标只能在它左边。
+                // 所以先渲染除 More 外的本地项，再渲染在线平台项，最后单独渲染 More。
+                val (moreDests, normalDests) = destinations.partition { it == MusicDestination.More }
+                normalDests.forEach { destination ->
                     SmartisanBottomTabItem(
                         destination,
                         activeOnlineSourceId == null && destination == currentDestination,
@@ -92,6 +95,19 @@ internal fun MusicBottomBar(
                         overrideIconRes = dock.iconRes,
                     )
                 }
+                // 「更多」永远排最右（即使它不在 destinations 里也补一个，避免被在线项挤到中间）
+                val moreDest = moreDests.firstOrNull() ?: MusicDestination.More
+                SmartisanBottomTabItem(
+                    moreDest,
+                    activeOnlineSourceId == null && moreDest == currentDestination,
+                    onClick = {
+                        if (moreDest != currentDestination || activeOnlineSourceId != null) {
+                            onDestinationSelected(moreDest)
+                        }
+                    },
+                    modifier = Modifier.width(itemWidth).fillMaxHeight(),
+                    onLongClick = onEditRequested,
+                )
             }
         }
         if (topChromeVisible) {
