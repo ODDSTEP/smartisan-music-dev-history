@@ -1712,6 +1712,24 @@ internal class TranscodingDataSource(
     override fun open(dataSpec: DataSpec): Long {
         val seq = openSeq.incrementAndGet()
         val uri = dataSpec.uri
+        // [V169·在线流直连] http(s) 直接交上游 DefaultHttpDataSource（边下边播、不落盘、不转码），
+        // 并把播放桥登记的请求头（B站必须桌面 UA + 视频页 Referer）注入 DataSpec。
+        // 为什么放在 plan() 之前：plan() 会为冷门格式/USB独占返回 TRANSCODE_FLAC，
+        // 而网络流没有本地文件可转码，必须整体跳过本层转码判定。
+        if (uri.scheme == "http" || uri.scheme == "https") {
+            val headers = com.smartisan.music.online.OnlineStreamHeaders.headersFor(uri.toString())
+            val streamingSpec = if (headers.isEmpty()) dataSpec
+                else dataSpec.buildUpon().setHttpRequestHeaders(headers).build()
+            val source = upstreamFactory.createDataSource()
+            listeners.forEach { source.addTransferListener(it) }
+            delegate = source
+            lastEffectiveSpec = streamingSpec
+            AppLog.i(
+                "ApeTranscoder",
+                "DS open [在线流直连/边下边播]: host=${uri.host} 头数=${headers.size}",
+            )
+            return source.open(streamingSpec)
+        }
         val plan = FlavorDecodeFrontend.plan(context, uri)
         com.smartisan.music.diagnostics.DecodeDiagnostics.trace(
             "route", "uri" to uri.toString().takeLast(48),
