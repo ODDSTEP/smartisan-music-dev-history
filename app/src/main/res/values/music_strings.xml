@@ -17,7 +17,7 @@
     <string name="tab_more">更多</string>
     <string name="volume_normalization">音量均衡</string>
     <string name="export_logs">导出日志</string>
-    <string name="export_logs_summary">打包运行日志并发送</string>
+    <string name="export_logs_summary">打包运行日志后选择邮件发送，收件人已自动填好</string>
     <string name="export_logs_failed">日志为空或导出失败</string>
     <string name="transcode_cache">转码缓存</string>
     <string name="transcode_cache_clear_confirm">确认清理转码缓存？</string>
