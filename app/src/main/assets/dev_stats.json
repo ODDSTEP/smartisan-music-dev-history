@@ -1,17 +1,18 @@
 {
- "version": 2,
- "updated": "2026-12-05 21:34",
- "source": "研发数据可视化报告（累加版，截止 2026-12-05）",
- "days": "47.3",
- "active_days": "38",
- "code_lines": "81,996",
- "versions": "25",
- "fix_rounds": "13",
- "feedback": "798",
+ "version": 3,
+ "updated": "2026-12-06 03:10",
+ "source": "研发数据可视化报告（累加版，截止 2026-12-06）",
+ "days": "47.6",
+ "active_days": "39",
+ "code_lines": "82,346",
+ "versions": "121",
+ "fix_rounds": "15",
+ "feedback": "807",
+ "tool_calls": "23,715",
  "extra": [
   {
    "label": "条用户反馈（累计）",
-   "value": "798"
+   "value": "807"
   },
   {
    "label": "次工具调用",
@@ -21,5 +22,13 @@
    "label": "万字交流",
    "value": "200"
   }
- ]
+ ],
+ "caliber": {
+  "versions": "Android versionCode 累计（每次发版 +1，本版 121）；旧口径误用「磁盘残留 APK 文件数」=25",
+  "code_lines": "app/src/main 源集 .kt + .java 实测行数（wc -l），不含测试与资源",
+  "fix_rounds": "本阶段整改轮次 V155→V169（台账实测）",
+  "days": "首次对话 2026-10-19 13:48 至本文件 updated 时刻",
+  "active_days": "有用户发言的自然日数",
+  "feedback": "用户真实发言条数（已剔除系统注入/会话摘要/工具回执）"
+ }
 }
