@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [1.4.46] 在线平台图标·Apple Music：双八分音符（按工程灰色单色风格重绘） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+            <path android:fillColor="#868A90" android:pathData="M17,6 V26 A3.5,3.5 0 1 1 15,22.7 V11 L33,7 V25 A3.5,3.5 0 1 1 31,21.7 V4 Z" />
+</vector>

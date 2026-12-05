@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 在线平台图标·netease·常态（底栏同款灰） · 网易云音乐官方唱片音符：圆环 + 音符头 + 符干旗 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path android:fillColor="#D0D0D0" android:pathData="M11,26 A4,4 0 1,0 19,26 A4,4 0 1,0 11,26 Z" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#D0D0D0" android:strokeWidth="2.6" android:pathData="M20,4 A16,16 0 1,1 20,36 A16,16 0 1,1 20,4 Z" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#D0D0D0" android:strokeWidth="2.4" android:pathData="M19,26 V11 Q25,11 29,16" />
+</vector>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [1.4.46] 在线平台图标·哔哩哔哩：小电视剪影（按工程灰色单色风格重绘） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+            <!-- 天线 -->
+        <path android:fillColor="#868A90" android:pathData="M13,4 L19,10 L17,12 L11,6 Z" />
+        <path android:fillColor="#868A90" android:pathData="M35,4 L29,10 L31,12 L37,6 Z" />
+        <!-- 电视外壳：描边 -->
+        <path android:fillColor="@android:color/transparent" android:strokeColor="#868A90" android:strokeWidth="2.4"
+            android:pathData="M9,12 H39 A4,4 0 0 1 43,16 V32 A4,4 0 0 1 39,36 H9 A4,4 0 0 1 5,32 V16 A4,4 0 0 1 9,12 Z" />
+        <!-- 眼睛：实心竖条 -->
+        <path android:fillColor="#868A90" android:pathData="M15,20 h3 v5 h-3 z" />
+        <path android:fillColor="#868A90" android:pathData="M30,20 h3 v5 h-3 z" />
+</vector>

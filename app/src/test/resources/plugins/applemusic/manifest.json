@@ -1,0 +1,33 @@
+{
+  "id": "chuxuehaocai.lazer.applemusic",
+  "name": "Apple Music",
+  "version": "1.0.0",
+  "description": "Apple Music Lua Gateway：搜索、专辑、歌手、歌单、排行榜、歌词与首页推荐，基于 amp-api.music.apple.com 逆向实现。播放受 DRM 限制，仅支持 Apple 提供的 90 秒预览片段。",
+  "author": "chuxuehaocai",
+  "entry": "main.lua",
+  "apiVersion": 1,
+  "provider": "applemusic",
+  "capabilities": [
+    "search",
+    "browseAlbums",
+    "playlists",
+    "favorites",
+    "lyrics",
+    "recommendations",
+    "charts",
+    "homeFeed",
+    "savedAlbums"
+  ],
+  "auth": [
+    "cookie"
+  ],
+  "permissions": {
+    "network": [
+      "amp-api.music.apple.com",
+      "music.apple.com",
+      "*.mzstatic.com",
+      "audio-ssl.itunes.apple.com"
+    ],
+    "storage": true
+  }
+}

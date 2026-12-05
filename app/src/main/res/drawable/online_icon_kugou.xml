@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [1.4.46] 在线平台图标·酷狗音乐：耳机 + 音符（按工程灰色单色风格重绘） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+            <!-- 耳机头梁 -->
+        <path android:fillColor="@android:color/transparent" android:strokeColor="#868A90" android:strokeWidth="2.4"
+            android:pathData="M8,22 V18 A12,12 0 0 1 32,18 V22" />
+        <!-- 左右耳罩 -->
+        <path android:fillColor="#868A90" android:pathData="M5,20 h5 v9 h-5 z" />
+        <path android:fillColor="#868A90" android:pathData="M30,20 h5 v9 h-5 z" />
+        <!-- 音符 -->
+        <path android:fillColor="#868A90" android:pathData="M20,10 V22 A2.5,2.5 0 1 1 18.5,19.7 V12 L14,13.3 V21 A2.5,2.5 0 1 1 12.5,18.7 V10 Z" />
+</vector>

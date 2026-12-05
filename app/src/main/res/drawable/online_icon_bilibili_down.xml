@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 在线平台图标·bilibili·选中（底栏同款红） · 哔哩哔哩官方小电视：双天线 + 圆角电视外壳 + 双眼 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path android:fillColor="#F4455D" android:pathData="M13,18 h3.2 v6 h-3.2 z" />
+    <path android:fillColor="#F4455D" android:pathData="M23.8,18 h3.2 v6 h-3.2 z" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#F4455D" android:strokeWidth="2.4" android:pathData="M9,11 H31 A5,5 0 0 1 36,16 V27 A5,5 0 0 1 31,32 H9 A5,5 0 0 1 4,27 V16 A5,5 0 0 1 9,11 Z" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#F4455D" android:strokeWidth="2.2" android:pathData="M12,9 L8,4" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#F4455D" android:strokeWidth="2.2" android:pathData="M28,9 L32,4" />
+</vector>

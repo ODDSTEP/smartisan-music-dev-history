@@ -1,0 +1,30 @@
+{
+  "id": "lazer.kugou",
+  "name": "酷狗音乐",
+  "version": "0.2.1",
+  "description": "酷狗音乐 Lua Gateway 插件，支持动感逐字歌词 (KRC)、双语翻译与罗马音音译、歌曲评论区、搜索、高品质音频播放、歌单、歌手、主页推荐、电台、扫码与手机号登录。",
+  "author": "VincentZyu",
+  "entry": "main.lua",
+  "apiVersion": 1,
+  "provider": "kugou",
+  "capabilities": [
+    "search",
+    "lyrics",
+    "playlists",
+    "favorites",
+    "comments",
+    "homeFeed",
+    "radio",
+    "recommendations"
+  ],
+  "auth": [
+    "qr",
+    "sms"
+  ],
+  "permissions": {
+    "network": [
+      "*.kugou.com"
+    ],
+    "storage": true
+  }
+}

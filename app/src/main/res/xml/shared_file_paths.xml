@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!--
+      [V162] 全 App 唯一 FileProvider 的共享路径集合，覆盖原 log_file_paths /
+      diagnostics_file_paths / update_file_paths 三个配置的全部目录：
+      - 日志导出 zip、诊断快照落在 cache 根 → cache-path path="."
+      - 应用日志落在 files/logs/ → files-path path="logs/"
+      - GitHub 更新 APK 落在 cache/update/ → 已被 cache-path "." 覆盖，无需单列。
+      注意 <paths> 下同名标签的 name 不可重复，故每条 name 唯一。
+    -->
+    <cache-path name="shared_cache" path="." />
+    <files-path name="shared_logs" path="logs/" />
+</paths>

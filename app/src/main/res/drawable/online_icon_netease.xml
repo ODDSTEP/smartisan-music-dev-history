@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [1.4.46] 在线平台图标·网易云音乐：音符 + 云纹（按工程灰色单色风格重绘） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+            <!-- 云 -->
+        <path android:fillColor="@android:color/transparent" android:strokeColor="#868A90" android:strokeWidth="2.2"
+            android:pathData="M12,26 A6,6 0 0 1 12,14 A8,8 0 0 1 27,12 A6,6 0 0 1 31,26 Z" />
+        <!-- 音符 -->
+        <path android:fillColor="#868A90" android:pathData="M27,8 V23 A3,3 0 1 1 25,20 V11 L18,13 V24 A3,3 0 1 1 16,21 V10 Z" />
+</vector>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  [1.4.46·在线搜索失败根治] Android 9+ (targetSdk 37) 默认禁止明文 HTTP。
+  网易云 weapi 虽然走 https://music.163.com，但服务端/重定向偶发落到 http://
+  （真机日志 15:32:55/15:33:01：CLEARTEXT communication to music.163.com not permitted）。
+  这里按最小权限原则只对 music.163.com 及其子域放行明文，绝不全局放行 cleartextTrafficPermitted。
+  其余域名仍强制 HTTPS，插件市场的 HTTPS 契约不受影响。
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">music.163.com</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [1.4.46] 在线平台图标·Spotube：同心声波弧（按工程灰色单色风格重绘） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+            <path android:fillColor="@android:color/transparent" android:strokeColor="#868A90" android:strokeWidth="2.4"
+            android:pathData="M20,5 A15,15 0 1 1 20,35 A15,15 0 1 1 20,5 Z" />
+        <path android:fillColor="@android:color/transparent" android:strokeColor="#868A90" android:strokeWidth="2"
+            android:pathData="M14,16 Q20,13 26,16 M13,21 Q20,17 27,21" />
+        <path android:fillColor="#868A90" android:pathData="M20,24 A2.2,2.2 0 1 1 20,28.4 A2.2,2.2 0 1 1 20,24 Z" />
+</vector>

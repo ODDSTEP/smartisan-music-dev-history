@@ -1,0 +1,32 @@
+*.iml
+.gradle
+.kotlin/
+/local.properties
+/.idea/
+
+.DS_Store
+Thumbs.db
+
+/build
+/captures
+.externalNativeBuild
+.cxx
+
+# Packaged artifacts
+/app/release/
+/app/debug/
+/*.apk
+/*.aab
+
+# Reverse engineering workspace
+/reverse/*
+
+# Signing material must never enter version control
+*.jks
+*.keystore
+
+# Build artifacts and historical packages/logs (never version controlled)
+.pkgbuild/
+*.apk
+*.aab
+*.zip
