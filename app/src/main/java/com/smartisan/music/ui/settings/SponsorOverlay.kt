@@ -23,10 +23,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +46,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.smartisan.music.R
+import com.smartisan.music.data.dev.DevStats
+import com.smartisan.music.data.dev.DevStatsRepository
 import com.smartisan.music.ui.library.libraryTexture
 import com.smartisan.music.ui.theme.LocalColorTheme
 
@@ -72,6 +77,37 @@ internal fun SponsorPage(
     val summary = colorResource(R.color.setting_item_summary_text_color)
     var qrBig by remember { mutableStateOf<Int?>(null) }
 
+    // [研发数据展示] 本地 assets 打底 → 冷启动自动拉 GitHub → 手动刷新。
+    var stats by remember { mutableStateOf(DevStats()) }
+    var refreshing by remember { mutableStateOf(false) }
+    var refreshHint by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        stats = DevStatsRepository.loadLocal(context)
+        val remote = DevStatsRepository.fetchRemote()
+        if (remote != null) {
+            stats = remote
+            refreshHint = "已同步 GitHub 数据"
+        } else {
+            refreshHint = "显示本地数据"
+        }
+    }
+    fun refreshFromGithub() {
+        if (refreshing) return
+        refreshing = true
+        refreshHint = "正在更新…"
+        scope.launch {
+            val remote = DevStatsRepository.fetchRemote()
+            if (remote != null) {
+                stats = remote
+                refreshHint = "已更新 · ${remote.updated}"
+            } else {
+                refreshHint = "更新失败，显示本地数据（可重试）"
+            }
+            refreshing = false
+        }
+    }
+
     Column(modifier.fillMaxSize().libraryTexture(pageDeep = true)) {
         if (!active) return@Column
         Column(
@@ -98,20 +134,45 @@ internal fun SponsorPage(
                 fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.height(10.dp))
-            val stats = listOf(
-                StatItem("36.4", stringResource(R.string.sponsor_stat_days)),
-                StatItem("27", stringResource(R.string.sponsor_stat_active_days)),
-                StatItem("82,042", stringResource(R.string.sponsor_stat_code_lines)),
-                StatItem("33", stringResource(R.string.sponsor_stat_versions)),
-                StatItem("12", stringResource(R.string.sponsor_stat_fixes)),
-                StatItem("467", stringResource(R.string.sponsor_stat_messages)),
+            val cards = listOf(
+                StatItem(stats.days, stringResource(R.string.sponsor_stat_days)),
+                StatItem(stats.activeDays, stringResource(R.string.sponsor_stat_active_days)),
+                StatItem(stats.codeLines, stringResource(R.string.sponsor_stat_code_lines)),
+                StatItem(stats.versions, stringResource(R.string.sponsor_stat_versions)),
+                StatItem(stats.fixRounds, stringResource(R.string.sponsor_stat_fixes)),
+                StatItem(stats.feedback, stringResource(R.string.sponsor_stat_messages)),
             )
-            stats.chunked(2).forEach { pair ->
+            cards.chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { StatCard(it, accent, ink, summary, Modifier.weight(1f)) }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
+            }
+            // 数据来源 + 更新时间 + 手动刷新（失败/无响应可点击重试）
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    if (refreshHint.isNotEmpty()) "$refreshHint · 数据截至 ${stats.updated}"
+                    else "数据截至 ${stats.updated}",
+                    color = summary,
+                    fontSize = 11.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (refreshing) "更新中…" else "↻ 刷新数据",
+                    color = accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { refreshFromGithub() },
+                )
             }
             Spacer(Modifier.height(16.dp))
 

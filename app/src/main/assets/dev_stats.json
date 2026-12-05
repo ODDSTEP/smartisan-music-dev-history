@@ -1,0 +1,25 @@
+{
+ "version": 2,
+ "updated": "2026-12-05 21:34",
+ "source": "研发数据可视化报告（累加版，截止 2026-12-05）",
+ "days": "47.3",
+ "active_days": "38",
+ "code_lines": "81,996",
+ "versions": "25",
+ "fix_rounds": "13",
+ "feedback": "798",
+ "extra": [
+  {
+   "label": "条用户反馈（累计）",
+   "value": "798"
+  },
+  {
+   "label": "次工具调用",
+   "value": "23,715"
+  },
+  {
+   "label": "万字交流",
+   "value": "200"
+  }
+ ]
+}
