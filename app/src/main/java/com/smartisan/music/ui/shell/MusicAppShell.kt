@@ -134,12 +134,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class TrackActionSource {
-    Library,
-    Loved,
-    Playlist,
-}
-
 @Composable
 fun MusicAppShell(
     modifier: Modifier = Modifier,
@@ -1776,14 +1770,3 @@ private val DestinationsWithOwnedTitleBar =
         MusicDestination.Folder,
     )
 
-private fun List<MediaItem>.withRatingOverrides(
-    ratingOverrides: Map<String, Int>
-): List<MediaItem> {
-    if (isEmpty() || ratingOverrides.isEmpty()) {
-        return this
-    }
-    return map { item ->
-        val score = ratingOverrides[item.mediaId] ?: return@map item
-        item.withPlaybackRating(score)
-    }
-}

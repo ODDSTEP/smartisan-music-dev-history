@@ -98,9 +98,6 @@ private fun ThemeChoiceRow(
     position: Int,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectSmartisanPressedAsState()
-    val focused by interaction.collectIsFocusedAsState()
     val (background, shadow) =
         when (position) {
             0 -> R.drawable.group_list_item_bg_top to R.drawable.list_content_item_top_shadow
@@ -108,19 +105,7 @@ private fun ThemeChoiceRow(
                 R.drawable.group_list_item_bg_bottom to R.drawable.list_content_item_bottom_shadow
             else -> R.drawable.group_list_item_bg_mid to R.drawable.list_content_item_middle_shadow
         }
-    Box(
-        modifier =
-            Modifier.fillMaxWidth()
-                .height(dimensionResource(R.dimen.list_item_min_height))
-                .smartisanShadowBackground(background, shadow, pressed = pressed, focused = focused)
-                .selectable(
-                    selected = selected,
-                    interactionSource = interaction,
-                    indication = null,
-                    role = Role.RadioButton,
-                    onClick = smartisanClick(onClick),
-                )
-    ) {
+    ChoiceRowShell(selected, background, shadow, onClick) { pressed, focused ->
         BasicText(
             text = stringResource(mode.labelRes),
             modifier =

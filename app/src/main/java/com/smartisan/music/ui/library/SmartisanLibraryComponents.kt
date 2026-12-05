@@ -19,6 +19,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -73,6 +74,26 @@ internal fun rememberAlbumArtworkLoader(): AlbumArtworkLoader {
     return loader
 }
 
+/** [审计整改] 两种封面入口共用的绘制末端，避免位图/兜底两套重复实现。 */
+@Composable
+internal fun SmartisanArtworkImage(
+    bitmap: ImageBitmap?,
+    @DrawableRes fallbackRes: Int,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
+    if (bitmap != null) {
+        Image(bitmap, null, modifier, contentScale = contentScale)
+    } else {
+        Image(
+            rememberSmartisanDrawablePainter(fallbackRes),
+            null,
+            modifier,
+            contentScale = contentScale,
+        )
+    }
+}
+
 @Composable
 internal fun SmartisanMediaArtwork(
     mediaItem: MediaItem?,
@@ -88,22 +109,7 @@ internal fun SmartisanMediaArtwork(
                 value = mediaItem?.let { loader.load(it, sizePx.coerceAtLeast(1)) }
             }
         }
-    val image = bitmap
-    if (image != null) {
-        Image(
-            image.asImageBitmap(),
-            contentDescription = null,
-            modifier = modifier,
-            contentScale = contentScale,
-        )
-    } else {
-        Image(
-            rememberSmartisanDrawablePainter(fallbackRes),
-            null,
-            modifier,
-            contentScale = contentScale,
-        )
-    }
+    SmartisanArtworkImage(bitmap?.asImageBitmap(), fallbackRes, modifier, contentScale)
 }
 
 @Composable
@@ -121,17 +127,7 @@ internal fun SmartisanAlbumArtwork(
                 value = album?.let { loader.load(it, sizePx.coerceAtLeast(1)) }
             }
         }
-    val image = bitmap
-    if (image != null) {
-        Image(image.asImageBitmap(), null, modifier, contentScale = contentScale)
-    } else {
-        Image(
-            rememberSmartisanDrawablePainter(fallbackRes),
-            null,
-            modifier,
-            contentScale = contentScale,
-        )
-    }
+    SmartisanArtworkImage(bitmap?.asImageBitmap(), fallbackRes, modifier, contentScale)
 }
 
 /**

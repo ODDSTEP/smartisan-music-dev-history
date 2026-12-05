@@ -271,9 +271,6 @@ private fun ColorThemeChoiceRow(
     isLast: Boolean,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectSmartisanPressedAsState()
-    val focused by interaction.collectIsFocusedAsState()
     val (background, shadow) =
         when {
             // [1.4.25·R43] 首行用 top 圆角（卡片顶端与其它页面一致）；
@@ -281,19 +278,7 @@ private fun ColorThemeChoiceRow(
             isFirst -> R.drawable.group_list_item_bg_top to R.drawable.list_content_item_top_shadow
             else -> R.drawable.group_list_item_bg_mid to R.drawable.list_content_item_middle_shadow
         }
-    Box(
-        modifier =
-            Modifier.fillMaxWidth()
-                .height(dimensionResource(R.dimen.list_item_min_height))
-                .smartisanShadowBackground(background, shadow, pressed = pressed, focused = focused)
-                .selectable(
-                    selected = selected,
-                    interactionSource = interaction,
-                    indication = null,
-                    role = Role.RadioButton,
-                    onClick = smartisanClick(onClick),
-                )
-    ) {
+    ChoiceRowShell(selected, background, shadow, onClick) { pressed, focused ->
         BasicText(
             text = stringResource(theme.labelRes),
             modifier =
