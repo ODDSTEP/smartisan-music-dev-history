@@ -36,6 +36,9 @@ object LogExporter {
      * [1.4.25·R71] 导出互斥锁：正在导出时重复点击直接忽略。
      * 原来连点会并发跑多份「环境快照 + logcat 4s 等待 + zip 打包」，全部堆在主线程 → ANR。
      */
+    /** [V170] 反馈日志的默认收件人（用户不需要手打）。 */
+    const val DEVELOPER_EMAIL = "1435568047@qq.com"
+
     private val exporting = AtomicBoolean(false)
 
     /** 当前是否正在导出（UI 可据此禁用按钮/提示"导出中"）。 */
@@ -68,10 +71,21 @@ object LogExporter {
                     FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", zip)
                 }.getOrNull()
             } ?: return false
+            // [V170·用户反馈路径] 用户在系统选择器里选邮件客户端时，收件人/主题/正文已预填，
+            // 不需要手打邮箱；选微信/QQ 也能直接发文件，不强制只能邮件（杂牌 ROM 可能没配邮件账户）。
+            // 注意：mailto: 不支持附件，所以只能用 ACTION_SEND + EXTRA_EMAIL。
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/zip"
                 putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_EMAIL, arrayOf(DEVELOPER_EMAIL))
+                putExtra(Intent.EXTRA_SUBJECT, "锤子音乐日志反馈 v${BuildConfig.BUILD_LABEL}")
+                putExtra(
+                    Intent.EXTRA_TEXT,
+                    "请简单描述遇到的问题（什么时候、点了什么、出现了什么）：\n\n",
+                )
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                // 部分 ROM 的选择器不会把 uri 权限透传给最终应用，clipData 兜一层。
+                clipData = android.content.ClipData.newRawUri(null, uri)
             }
             // 弹系统分享面板必须回主线程。
             return withContext(Dispatchers.Main) {
