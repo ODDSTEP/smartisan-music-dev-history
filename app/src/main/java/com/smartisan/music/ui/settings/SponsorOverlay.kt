@@ -58,14 +58,15 @@ import com.smartisan.music.ui.theme.LocalColorTheme
  * LocalColorTheme.current.accent 主题色、标准字体 dimen，与设置页其它二级页一致。
  *
  * 数据（真实口径，非估算；与 assets/dev_stats.json 同源，改数据必须同时改两处）：
- * - 47.6 天跨度 / 39 活跃天：首次对话 2026-10-19 13:48 起算；
- * - 82,346 行源码：app/src/main 源集 .kt+.java 实测（wc -l）；
- * - 121 个版本迭代：Android versionCode 累计（每次发版 +1）；
+ * - 47.7 天跨度 / 39 活跃天：首次对话 2026-10-19 13:48 起算；
+ * - 82,570 行源码：app/src/main 源集 .kt+.java 实测（wc -l）；
+ * - 122 个版本迭代：Android versionCode 累计（每次发版 +1）；
  * - 15 轮迭代打磨：本阶段 V155–V169（台账实测）；
  * - 807 条用户反馈：剔除系统注入/会话摘要后的真实发言条数。
  *
- * 付款：微信收款码 wxp:// 外部 App 无法直接拉起（微信官方限制），改「复制链接+引导扫码」；
- * 支付宝走 alipays://platformapi/startapp?saId=10000007&qrcode= 官方扫一扫协议直达付款页。
+ * 付款（V170 定稿）：两个渠道都只做一件事 —— **把收款码存进相册**，对方用微信/支付宝
+ * 「扫一扫 → 相册」选中即可付款。不拉起任何支付 App、不猜协议、不需要经营码。
+ * 页底提供「不再显示这个页面」，二次确认后永久隐藏设置页入口。
  */
 @Composable
 internal fun SponsorPage(
@@ -78,6 +79,7 @@ internal fun SponsorPage(
     val ink = colorResource(R.color.title_color)
     val summary = colorResource(R.color.setting_item_summary_text_color)
     var qrBig by remember { mutableStateOf<Int?>(null) }
+    var showHideConfirm by remember { mutableStateOf(false) }
 
     // [研发数据展示] 本地 assets 打底 → 冷启动自动拉 GitHub → 手动刷新。
     var stats by remember { mutableStateOf(DevStats()) }
@@ -128,7 +130,7 @@ internal fun SponsorPage(
             )
             Spacer(Modifier.height(18.dp))
 
-            // ===== 一路走来：6 个数字卡（含本对话 12 轮）=====
+            // ===== 一路走来：6 个数字卡（版本数=versionCode，打磨轮次=近期集中整改段）=====
             Text(
                 stringResource(R.string.sponsor_stats_title),
                 color = accent,
@@ -178,21 +180,14 @@ internal fun SponsorPage(
             }
             Spacer(Modifier.height(16.dp))
 
-            // ===== 请开发者喝杯咖啡 =====
-            Text(
-                stringResource(R.string.sponsor_channels_title),
-                color = accent,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(10.dp))
+            // 二维码卡片自己带渠道名，不需要额外 section 标题（V170 删：多造标题反而突兀）
             SponsorChannelCard(
                 channelName = stringResource(R.string.sponsor_wechat),
                 qrRes = R.drawable.sponsor_wechat_qr,
                 openLabel = stringResource(R.string.sponsor_open_wechat),
                 accent = accent, ink = ink, summary = summary,
                 onQrClick = { qrBig = R.drawable.sponsor_wechat_qr },
-                onOpen = { copyWechatPayLink(context) },
+                onOpen = { saveQrToGallery(context, R.drawable.sponsor_wechat_qr, "微信") },
             )
             Spacer(Modifier.height(12.dp))
             SponsorChannelCard(
@@ -201,10 +196,39 @@ internal fun SponsorPage(
                 openLabel = stringResource(R.string.sponsor_open_alipay),
                 accent = accent, ink = ink, summary = summary,
                 onQrClick = { qrBig = R.drawable.sponsor_alipay_qr },
-                onOpen = { openAlipayPayment(context) },
+                onOpen = { saveQrToGallery(context, R.drawable.sponsor_alipay_qr, "支付宝") },
+            )
+            // [V170] 永久关闭入口：二次确认，确认后写入 UiPrefsStore，设置页「支持开发者」一并隐藏。
+            Spacer(Modifier.height(28.dp))
+            Text(
+                stringResource(R.string.sponsor_hide_forever),
+                color = summary,
+                fontSize = 13.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { showHideConfirm = true }
+                    .padding(vertical = 12.dp),
             )
             Spacer(Modifier.height(20.dp))
         }
+    }
+
+    if (showHideConfirm) {
+        com.smartisan.music.ui.components.SmartisanDeleteConfirmation(
+            stringResource(R.string.sponsor_hide_confirm),
+            { showHideConfirm = false },
+            {
+                showHideConfirm = false
+                scope.launch {
+                    com.smartisan.music.data.settings.UiPrefsStore.setSponsorHidden(context, true)
+                    onClose()
+                }
+            },
+        )
     }
 
     // 二维码大图（点开看大图仍用 Dialog，这是合理的临时放大，非主页面）
@@ -241,47 +265,49 @@ internal fun SponsorPage(
     }
 }
 
-// 收款二维码解出的真实 deep-link（OpenCV 解码）：直达「对该账户付款」页。
-private const val WECHAT_PAY_URL = "wxp://f2f01nu6RAmTTM9OmyLzq7vtbPHyDxW4uY01ZSvgrlu6wT50uT1N_oKgKOdVBVGbh_oJ"
-private const val ALIPAY_PAY_URL = "https://qr.alipay.com/fkx1446145lpezys2eshlae"
-
 /**
- * [V169·支付跳转换思路] 支付宝：官方支持的「拉起扫一扫并识别收款码」协议。
- *
- * 旧实现用 ACTION_VIEW + setPackage(支付宝) 打开 `https://qr.alipay.com/...`，
- * 支付宝把它当普通外链 → 落到浏览器/首页，不会进收款页（用户实测「没有变化」）。
- * 正确协议（支付宝开放平台/服务商文档一致）：`alipays://platformapi/startapp?saId=10000007&qrcode=<二维码URL编码>`
- * —— saId=10000007 是支付宝「扫一扫」，qrcode 参数让支付宝直接把该码当扫描结果处理，
- * 从而进入「向该账户付款」页。qrcode 值必须 URL 编码一次。
+ * [V170] 赞助 = 别人给开发者钱，所以**绝不能**把用户带到「我的收款页/经营码」。
+ * 个人收款码在第三方 App 里的现实约束：
+ * - 微信 `wxp://`：微信官方明确不支持外部 App 拉起收银台（需厂商白名单），强行拉起只会失败；
+ * - 支付宝 `alipays://...saId=10000007&qrcode=` 是「扫一扫」再进付款流程，方向错、且个人码不走经营码通道。
+ * 唯一 100% 可用且零门槛的路径：**把收款码存进相册** → 对方用微信/支付宝「扫一扫 → 相册」
+ * 选中这张图即可付款。不申请额外权限（API 29+ 走 MediaStore，27–28 走旧 insertImage）。
  */
-private fun openAlipayPayment(context: Context) {
-    val encoded = Uri.encode(ALIPAY_PAY_URL)
-    val deepLink = "alipays://platformapi/startapp?saId=10000007&qrcode=$encoded"
-    val ok = runCatching {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(deepLink)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-        true
-    }.getOrDefault(false)
-    if (!ok) {
-        // 支付宝未安装/协议被拒：退回扫码提示（二维码本身仍可扫）。
-        android.widget.Toast.makeText(context, "未找到支付宝，请用支付宝扫一扫下方二维码", android.widget.Toast.LENGTH_LONG).show()
+private fun saveQrToGallery(context: Context, resId: Int, channel: String) {
+    val bmp = android.graphics.BitmapFactory.decodeResource(context.resources, resId)
+    if (bmp == null) {
+        android.widget.Toast.makeText(context, "二维码加载失败，请点二维码看大图后截图", android.widget.Toast.LENGTH_LONG).show()
+        return
     }
-}
-
-/**
- * [V169·支付跳转换思路] 微信：`wxp://` 收款码 **外部 App 无法直接拉起**（微信官方回复：
- * "目前还暂不支持直接 app 扫 native 的码拉起收银台页面"，需厂商扫一扫白名单）。
- * 旧实现强行 ACTION_VIEW 打开 wxp:// → 只会失败/无反应。
- * 换思路：把收款链接复制到剪贴板 + 明确引导用户「打开微信 → 扫一扫 → 相册选二维码」
- * 或「在微信内粘贴该链接发送后点开」。这是个人收款码在第三方 App 里唯一可靠路径。
- */
-private fun copyWechatPayLink(context: Context) {
-    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-    cm?.setPrimaryClip(android.content.ClipData.newPlainText("wechat_pay", WECHAT_PAY_URL))
+    val ok = runCatching {
+        val resolver = context.contentResolver
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "锤子音乐-${channel}收款码.png")
+                put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(
+                    android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+                    android.os.Environment.DIRECTORY_PICTURES + "/锤子音乐",
+                )
+                put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return@runCatching false
+            resolver.openOutputStream(uri)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            values.clear()
+            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            true
+        } else {
+            android.provider.MediaStore.Images.Media.insertImage(
+                resolver, bmp, "锤子音乐-${channel}收款码", "锤子音乐收款码",
+            ) != null
+        }
+    }.getOrDefault(false)
     android.widget.Toast.makeText(
         context,
-        "微信收款链接已复制。请打开微信→扫一扫→右上角相册选下方二维码；或在微信聊天框粘贴链接后点开",
+        if (ok) "已存到相册「锤子音乐」：打开$channel → 扫一扫 → 右上角相册 → 选这张图"
+        else "保存失败，可点二维码看大图后截图",
         android.widget.Toast.LENGTH_LONG,
     ).show()
 }
