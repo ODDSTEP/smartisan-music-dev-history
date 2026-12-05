@@ -41,14 +41,16 @@ class V145ContractTest {
         val svc = read("playback/PlaybackService.kt")
         assertTrue("须有最后有效进度字段", svc.contains("lastGoodPosMs"))
         assertTrue("心跳须记录有效进度", svc.contains("lastGoodPosMs = hbPos"))
+        // [审计整改·阶段三#15] rebuildOutput 方法体迁至 PlaybackUsbRouteDelegate，判据随迁（强度不变）。
+        val usb = read("playback/PlaybackUsbRouteDelegate.kt")
         assertTrue(
             "position 须用保底值替换被误判的 0",
-            svc.contains("val position = if (rawPosition > 0L) rawPosition else fallbackPos"),
+            usb.contains("val position = if (rawPosition > 0L) rawPosition else fallbackPos"),
         )
-        assertTrue("保底须校验同曲 mediaId", svc.contains("currentMid == lastGoodPosMediaId"))
-        assertTrue("须记录保底日志", svc.contains("stuck recover 位置保底"))
+        assertTrue("保底须校验同曲 mediaId", usb.contains("currentMid == lastGoodPosMediaId"))
+        assertTrue("须记录保底日志", usb.contains("stuck recover 位置保底"))
         // 必须保留 seekTo 恢复曲目索引（否则 stop+prepare 后退回第 0 首更糟）
-        assertTrue("须保留 seekTo 恢复索引", svc.contains("playbackPlayer.seekTo(index, position)"))
+        assertTrue("须保留 seekTo 恢复索引", usb.contains("playbackPlayer.seekTo(index, position)"))
     }
 
     // ③ 看门狗 SINK_REPORT_FAULT 与 G-06 均不得 seekTo(0)。
