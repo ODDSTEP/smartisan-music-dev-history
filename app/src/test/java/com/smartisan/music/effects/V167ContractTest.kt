@@ -62,11 +62,16 @@ class V167ContractTest {
     }
 
     @Test
-    fun `付款跳转须用二维码真值deep-link直达收款页`() {
-        assertTrue("微信须用 wxp 收款码", sponsor.contains("wxp://"))
-        assertTrue("支付宝须用 qr.alipay.com 收款码", sponsor.contains("qr.alipay.com"))
-        assertTrue("不得用纯 App scheme 只开首页", !sponsor.contains("weixin://\"") && !sponsor.contains("alipay://\""))
+    fun `付款入口须保存收款码到相册而非拉起收款页`() {
+        // [V170] 赞助是「别人给开发者钱」，任何把用户带到「我的收款页」的跳转都是方向错误。
+        assertTrue("微信收款码图须存在", sponsor.contains("R.drawable.sponsor_wechat_qr"))
+        assertTrue("支付宝收款码图须存在", sponsor.contains("R.drawable.sponsor_alipay_qr"))
+        assertTrue("须有保存到相册的实现", sponsor.contains("saveQrToGallery"))
+        assertTrue("须写入系统相册（MediaStore）", sponsor.contains("MediaStore.Images.Media"))
+        assertTrue("须给出扫一扫-相册的扫码路径", sponsor.contains("扫一扫"))
+        assertTrue("不得再有拉起收款页/付款页的函数", !sponsor.contains("openAlipayPayment"))
         assertTrue("须有二级页面（非Dialog）", sponsor.contains("SponsorPage") || sponsor.contains("fun SponsorScreen"))
+        assertTrue("须支持永久关闭该页面", sponsor.contains("setSponsorHidden"))
     }
 
     @Test
