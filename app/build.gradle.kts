@@ -43,8 +43,9 @@ android {
         // 1.4.52 已出包（116），本轮递增到 117。
         // [V168] 研发数据累加 + App 内展示/GitHub 同步 + 界面预览图 + 文档统一。
         // [V169] B站取流403根治（桌面UA）+ 真流播（边下边播）+ 支付跳转 + 研发数据口径整改。
-        versionCode = 121
-        versionName = "1.4.57"
+        // [V170] 赞助方向纠错（收款码存相册）+ 字幕选轨 + 弹窗就绪 + 日志开关 + 联系开发者。
+        versionCode = 123
+        versionName = "1.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["appLabel"] = "锤子音乐"
