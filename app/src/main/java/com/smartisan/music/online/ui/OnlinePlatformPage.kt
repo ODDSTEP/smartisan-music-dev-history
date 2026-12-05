@@ -51,7 +51,6 @@ internal fun OnlinePlatformPage(
 
     var collections by remember { mutableStateOf<List<OnlineCollection>>(emptyList()) }
     var message by remember { mutableStateOf("加载中…") }
-    var order by remember { mutableStateOf("mtime") }
     var activeCollection by remember { mutableStateOf<OnlineCollection?>(null) }
     var editingCollection by remember { mutableStateOf<OnlineCollection?>(null) }
     var refreshTick by remember { mutableStateOf(0) }
@@ -70,26 +69,13 @@ internal fun OnlinePlatformPage(
         if (Capability.PLAYLISTS in source.capabilities) {
             when (val r = source.playlists(0)) {
                 is OnlineResult.Success -> {
-                    collections = sortCollections(r.data.items, order)
+                    collections = r.data.items
                     message = if (collections.isEmpty()) "该平台暂无收藏夹" else ""
                 }
                 is OnlineResult.Error -> message = "加载失败：${r.reason}"
             }
         } else {
             message = "该平台不支持收藏夹列表"
-        }
-    }
-
-    // 排序切换：支持 COLLECTION_SORT 的平台走服务端收藏夹列表排序偏好（PiliPlus folder/sort），
-    // 并重新拉列表反映新顺序；不支持的平台只做本地排序。
-    fun applyOrder(next: String) {
-        order = next
-        collections = sortCollections(collections, next)
-        if (Capability.COLLECTION_SORT in source.capabilities) {
-            scope.launch {
-                source.sortCollectionsList(next) // 失败静默，本地顺序已生效
-                refreshTick += 1
-            }
         }
     }
 
@@ -117,27 +103,7 @@ internal fun OnlinePlatformPage(
                 LazyColumn(
                     Modifier.fillMaxWidth().weight(1f),
                 ) {
-                    // 排序栏（仅支持排序的平台显示）
-                    if (Capability.COLLECTION_SORT in source.capabilities) {
-                        item {
-                            Row(
-                                Modifier.fillMaxWidth().padding(
-                                    horizontal = dimensionResource(R.dimen.list_item_left_right_margin),
-                                    vertical = 6.dp,
-                                ),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                collectionOrders.forEach { (value, label) ->
-                                    // [V156·控件App风格] FilterChip → 复用歌曲页排序栏同款胶囊。
-                                    OnlineChoiceChip(
-                                        label = label,
-                                        selected = order == value,
-                                        onClick = { applyOrder(value) },
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    // [V171] 用户要求：最近收藏/最多播放/最近投稿三个按钮整行去掉（收藏夹不需要排序栏）。
                     itemsIndexed(collections, key = { _, c -> c.id }) { index, col ->
                         CollectionRow(
                             index = index + 1,
@@ -165,19 +131,6 @@ internal fun OnlinePlatformPage(
         )
     }
 }
-
-private val collectionOrders = listOf(
-    "mtime" to "最近收藏",
-    "view" to "最多播放",
-    "pubtime" to "最近投稿",
-)
-
-/** 本地排序；服务端排序由 sortCollectionTracks 持久化，这里同步反映当前顺序口径。 */
-private fun sortCollections(items: List<OnlineCollection>, order: String): List<OnlineCollection> =
-    when (order) {
-        "view" -> items.sortedByDescending { it.trackCount }
-        else -> items // mtime/pubtime 由接口 order 参数决定，默认顺序即最近收藏
-    }
 
 @Composable
 private fun CollectionRow(
