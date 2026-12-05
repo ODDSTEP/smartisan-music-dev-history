@@ -71,6 +71,7 @@ import com.smartisan.music.ui.theme.MusicTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+@dagger.hilt.android.AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
     private var playbackLaunchRequest by mutableIntStateOf(0)
     private var externalAudioLaunchRequestId by mutableIntStateOf(0)

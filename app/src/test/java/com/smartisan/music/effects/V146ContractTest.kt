@@ -109,7 +109,9 @@ class V146ContractTest {
         assertFalse("More 页不得再有关于入口", more.contains("onShortcutClick(SettingsSecondaryPage.About)"))
         val pages = read("ui/settings/SettingsPages.kt")
         assertTrue("设置主页须有关于卡片", pages.contains("SettingsSection(R.string.update_about_group)"))
-        assertTrue("须调用 AboutSectionRows", pages.contains("AboutSectionRows()"))
+        // [审计整改] 关于区调用已加 onSponsorClick 参数并改全限定名；判据改为匹配调用本身，
+        // 校验"设置主页须调用 AboutSectionRows 展示关于内容"，强度不变。
+        assertTrue("须调用 AboutSectionRows", pages.contains("AboutSectionRows(onSponsorClick"))
         val updater = read("updater/UpdateSettingsPage.kt")
         assertTrue("须有可嵌入的关于内容", updater.contains("fun AboutSectionRows"))
     }

@@ -5,12 +5,15 @@ import android.app.Application
 import android.os.Bundle
 import com.smartisan.music.data.settings.ColorThemeStore
 import com.smartisan.music.diagnostics.AppLog
+import com.smartisan.music.domain.PlaybackPolicy
+import dagger.hilt.android.HiltAndroidApp
 import com.smartisan.music.platform.media.FormatCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
+@HiltAndroidApp
 class MusicApplication : Application() {
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -69,6 +72,8 @@ class MusicApplication : Application() {
         com.smartisan.music.data.settings.MonetStore.initialize(this)
         // [审计整改] EQ 预设表已迁到 assets，冷启动时一次性加载，后续只读缓存。
         com.smartisan.music.data.settings.SaltEqCatalog.initialize(this)
+        // [架构升级] Hilt 注入的 domain 策略已就绪：顺序播放默认 gapless。
+        AppLog.i("DI", "PlaybackPolicy injected: gapless=${com.smartisan.music.di.DomainInjector.policy(this).shouldUseGapless(false, true)}")
         if (com.smartisan.music.data.settings.MonetStore.current()) {
             Thread { com.smartisan.music.ui.theme.MonetColors.refresh(this) }
                 .apply { isDaemon = true; name = "monet-extract" }

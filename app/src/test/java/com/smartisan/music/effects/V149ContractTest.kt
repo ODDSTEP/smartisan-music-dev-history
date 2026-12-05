@@ -16,6 +16,9 @@ class V149ContractTest {
     private val bili = read("java/com/smartisan/music/online/bilibili/BiliSource.kt")
     private val dock = read("java/com/smartisan/music/online/OnlineDock.kt")
     private val settings = read("java/com/smartisan/music/ui/settings/SettingsPages.kt")
+    // [审计整改] SettingsPages 拆分后，SettingsSwitchRow 定义迁入 SettingsComponents.kt，
+    // 判据随定义迁移；校验目标仍是"设置页开关行支持动态标题"，判据强度不变。
+    private val settingsComponents = read("java/com/smartisan/music/ui/settings/SettingsComponents.kt")
     private val accounts = read("java/com/smartisan/music/online/ui/OnlineAccountsSection.kt")
     private val about = read("java/com/smartisan/music/updater/UpdateSettingsPage.kt")
     private val detail = read("java/com/smartisan/music/online/ui/CollectionDetailPage.kt")
@@ -64,7 +67,7 @@ class V149ContractTest {
         assertTrue("须读固定项存储", settings.contains("OnlineDockStore(dockContext)"))
         assertTrue("开关须写回 dockStore", settings.contains("dockStore.setDocked(next)"))
         assertTrue("平台名用动态标题", settings.contains("titleText = com.smartisan.music.online.platformShortLabel"))
-        assertTrue("SettingsSwitchRow 须支持动态标题", settings.contains("titleText: String? = null"))
+        assertTrue("SettingsSwitchRow 须支持动态标题", settingsComponents.contains("titleText: String? = null"))
     }
 
     // ⑥ 设置页卡片式 UI：账号行/关于行用白底+阴影（非裸行）。

@@ -26,6 +26,8 @@ Thumbs.db
 *.keystore
 
 # Build artifacts and historical packages/logs (never version controlled)
+# 任意模块的 build 输出（含新增 core/* 模块）一律不进版本库
+**/build/
 .pkgbuild/
 *.apk
 *.aab

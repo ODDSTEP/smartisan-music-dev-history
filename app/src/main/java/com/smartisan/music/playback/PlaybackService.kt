@@ -86,6 +86,7 @@ import java.util.concurrent.atomic.AtomicLong
 /** 音频效果链（EQ / 低音 / 音量均衡）可安全挂载的最大输出采样率。 */
 internal const val AudioFxMaxSafeSampleRateHz = 48_000
 
+@dagger.hilt.android.AndroidEntryPoint
 class PlaybackService : MediaLibraryService() {
 
     private var player: Player? = null

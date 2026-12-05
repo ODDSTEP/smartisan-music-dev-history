@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
     // [效果验证] Roborazzi 快照测试插件
     alias(libs.plugins.roborazzi)
 }
@@ -178,6 +179,10 @@ androidComponents {
 }
 
 dependencies {
+    // [架构升级] Hilt 2.58（AGP 9 / KSP2 兼容），先接入 Android 入口与 domain 使用点。
+    implementation(project(":core:domain"))
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)

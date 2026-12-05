@@ -24,3 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Music"
 include(":app")
+// [架构升级] 纯 Kotlin 领域规则模块：不依赖 Android，供 app 复用并可独立单测。
+include(":core:domain")
