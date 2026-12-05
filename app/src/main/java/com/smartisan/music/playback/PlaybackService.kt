@@ -125,14 +125,14 @@ class PlaybackService : MediaLibraryService() {
     // [1.4.5·清单 5·护栏 G-17] 每次赋值都同步给全局 flow，让设置页能如实显示「开关开了但独占没建立」。
     // 用自定义 setter 包一层：下面 7 处 usbExclusiveActive=true/false 赋值点一字不改，
     // 读仍是 @Volatile 真值，播放逻辑语义完全不变（新增的只是可观察状态同步）。
-    @Volatile private var usbExclusiveActiveField = false
-    private var usbExclusiveActive: Boolean
+    @Volatile internal var usbExclusiveActiveField = false
+    internal var usbExclusiveActive: Boolean
         get() = usbExclusiveActiveField
         set(value) {
             usbExclusiveActiveField = value
             PlaybackPolicy.reportUsbExclusiveEstablished(value)
         }
-    @Volatile private var usbExclusivePref = false
+    @Volatile internal var usbExclusivePref = false
     @Volatile private var plugAutoResumePref = false
     @Volatile private var usbDevices: List<UsbAudioDevice> = emptyList()
     @Volatile private var usbRouteLogged = false
@@ -142,7 +142,7 @@ class PlaybackService : MediaLibraryService() {
     // token 用来作废过期的延迟检查（连续开关/切歌时只认最后一次）。
     private var exclusiveWatchdogToken = 0
     // [1.4.43·切引擎独占重建] 轮询等待 DAC 重枚举 + 必要时重弹 USB 授权框的作废 token。
-    private var engineExclusiveRestoreToken = 0
+    internal var engineExclusiveRestoreToken = 0
     @Volatile private var exclusiveWatchdogRequestedAtMs = 0L
     @Volatile private var usbExclusiveRequestedAtMs = 0L
 
@@ -196,7 +196,7 @@ class PlaybackService : MediaLibraryService() {
     /** 所有必须在主线程执行的 Player 操作都通过它切回主线程
      * （AudioSink 回调运行在 ExoPlayer 播放线程，直接调 Player 会触发
      *  "Player is accessed on the wrong thread" 致命错误）。 */
-    private val mainHandler = Handler(Looper.getMainLooper())
+    internal val mainHandler = Handler(Looper.getMainLooper())
 
     /**
      * [v34·第12点残留] 通知栏播放键冷启后台首次被 AUDIO_FOCUS_LOSS 二次打断的恢复。
@@ -207,6 +207,8 @@ class PlaybackService : MediaLibraryService() {
     @Volatile private var notificationPlayRequestedAtMs = 0L
     private var focusLossRecoveryRunnable: Runnable? = null
     private val playbackStartFadeController = PlaybackStartFadeController(serviceScope)
+    // [审计整改·阶段三#15] 引擎切换/独占重建委托类（方法体迁出，行为不变）。
+    private val engineDelegate = PlaybackEngineDelegate(this)
     // [1.4.19·S07] 智能过渡控制器：切歌前淡出、切歌后淡入（默认关，开了才生效）。
     private val smartCrossfadeController = SmartCrossfadeController(serviceScope)
     @Volatile private var exclusionsSnapshot: LibraryExclusions = LibraryExclusions()
@@ -1743,7 +1745,7 @@ class PlaybackService : MediaLibraryService() {
      * 用 `AudioManager.getDevices`（[UsbAudioMonitor] 的依据）会把"正在独占"
      * 误判成"已拔出"，进而误暂停。
      */
-    private fun refreshUsbRoute(prefChanged: Boolean = false) {
+    internal fun refreshUsbRoute(prefChanged: Boolean = false) {
         val manager = getSystemService(Context.USB_SERVICE) as? UsbManager
         val enabled = usbExclusivePref
         val dac = manager?.let { UsbDac.findDac(it) }
@@ -2453,44 +2455,9 @@ class PlaybackService : MediaLibraryService() {
      *  3) 权限就绪后调 `refreshUsbRoute(prefChanged=true)` 重建独占（forceReopen + 看门狗兜底）。
      * 用 [engineExclusiveRestoreToken] 作废过期轮询（连续切引擎/关独占时只认最后一次）。
      */
-    private fun restoreExclusiveAfterEngineChange() {
-        val token = ++engineExclusiveRestoreToken
-        var attempts = 0
-        val maxAttempts = 14 // 14 * 300ms ≈ 4.2s
-        fun poll() {
-            mainHandler.postDelayed({
-                if (token != engineExclusiveRestoreToken) return@postDelayed
-                if (!usbExclusivePref) return@postDelayed
-                if (usbExclusiveActive) return@postDelayed // 已被别的路径重建，收工
-                attempts++
-                val mgr = getSystemService(Context.USB_SERVICE) as? UsbManager
-                val dac = mgr?.let { UsbDac.findDac(it) }
-                if (dac == null) {
-                    if (attempts < maxAttempts) poll()
-                    else AppLog.w("Usb", "1.4.43 切引擎独占重建：等 DAC 重枚举 ${attempts}次仍未见设备，放弃")
-                    return@postDelayed
-                }
-                // DAC 回来了：确认权限（没有则重弹授权框让用户点确定）
-                val granted = UsbDac.hasPermission(applicationContext)
-                if (!granted) {
-                    AppLog.i("Usb", "1.4.43 切引擎独占重建：DAC 已回来但权限丢失，重弹 USB 授权框")
-                    UsbDac.ensure(applicationContext) { dev ->
-                        if (token != engineExclusiveRestoreToken) return@ensure
-                        if (dev != null) {
-                            AppLog.i("Usb", "1.4.43 USB 授权已重新授予，重建独占")
-                            refreshUsbRoute(prefChanged = true)
-                        } else {
-                            AppLog.w("Usb", "1.4.43 USB 授权被拒/失败，独占保持关闭")
-                        }
-                    }
-                } else {
-                    AppLog.i("Usb", "1.4.43 切引擎独占重建：DAC 已回来且权限有效，重建独占")
-                    refreshUsbRoute(prefChanged = true)
-                }
-            }, if (attempts == 0) ExclusiveRebindDelayMs else 300L)
-        }
-        poll()
-    }
+    // [审计整改·阶段三#15] 方法体迁至 PlaybackEngineDelegate（真机时序敏感区）。
+    // 保留薄转发：调用点不变、方法签名判据（V140 fun restoreExclusiveAfterEngineChange）仍在本文件。
+    private fun restoreExclusiveAfterEngineChange() = engineDelegate.restoreExclusiveAfterEngineChange()
 
     override fun onGetSession(
         controllerInfo: MediaSession.ControllerInfo,
@@ -3538,8 +3505,6 @@ class PlaybackService : MediaLibraryService() {
     private companion object {
         private const val PlaybackSessionActivityRequestCode = 1001
         private const val AppResumeRequestCode = 1002
-        /** 释放/回绑内核驱动后，给 ALSA 重新 probe 的时间（否则重建输出会落到扬声器） */
-        private const val ExclusiveRebindDelayMs = 600L
         // [v10·独占熔断] 滑动窗口内 UAC 会话丢失达此次数即降级；窗口 60 秒。
         // 正常设备偶发 1 次 lost（切歌/重枚举）不触发；1~2 秒连续丢 3 次的坏通道必触发。
         private const val ExclusiveLostWindowMs = 60_000L
@@ -3552,5 +3517,9 @@ class PlaybackService : MediaLibraryService() {
     }
 }
 
+
+/** 释放/回绑内核驱动后，给 ALSA 重新 probe 的时间（否则重建输出会落到扬声器）。
+ * [审计整改] 提升为顶层 internal 常量，供 PlaybackEngineDelegate 复用。 */
+internal const val ExclusiveRebindDelayMs = 600L
 
 private const val PlaybackDiagnosticsTag = "SmartisanPlayback"
