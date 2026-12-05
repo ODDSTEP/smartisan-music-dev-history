@@ -1,5 +1,6 @@
 package com.smartisan.music.effects
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -38,11 +39,14 @@ class V160ContractTest {
 
     // ---- ③ 底栏图标尺寸统一 ----
     @Test
-    fun `底栏本地与在线图标须统一尺寸`() {
+    fun `底栏本地与在线图标须统一尺寸且不得放大`() {
         val item = read("ui/shell/tabs/SmartisanBottomTabItem.kt")
-        assertTrue("图标 Image 须加固定 size", item.contains("Modifier.size(dimensionResource(R.dimen.standard_icon_size))"))
-        assertTrue("尺寸须用 standard_icon_size（36dp）与在线 vector 同构",
-            item.contains("standard_icon_size"))
+        // [V171] tabbar_*.png 在 xxhdpi 为 80px = 26.7dp；V160 误用 36dp 放大 35%，用户要求恢复。
+        assertTrue("图标 Image 须加固定 size",
+            item.contains("Modifier.size(dimensionResource(R.dimen.bottom_bar_icon_size))"))
+        assertTrue("尺寸须用底栏专用 token bottom_bar_icon_size", item.contains("bottom_bar_icon_size"))
+        assertFalse("不得再用 standard_icon_size(36dp)——会把图标放大 35%",
+            item.contains("Modifier.size(dimensionResource(R.dimen.standard_icon_size))"))
     }
 
     // ---- ④ 关于卡片按标准 SettingsRow 重做 ----
