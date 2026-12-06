@@ -108,17 +108,17 @@ class V153ContractTest {
     @Test
     fun `六个平台图标按官方logo重绘`() {
         val bili = read("res/drawable/online_icon_bilibili_normal.xml")
-        assertTrue("B站图标须含天线+电视", bili.contains("天线") && bili.contains("电视"))
+        assertTrue("B站图标须含天线+电视外壳", bili.contains("天线") && bili.contains("电视外壳"))
         val netease = read("res/drawable/online_icon_netease_normal.xml")
-        assertTrue("网易图标须为官方LOGO白色区域实心轮廓+evenOdd", netease.contains("白色区域") && netease.contains("evenOdd"))
+        assertTrue("网易图标须为唱片圆环+音符", netease.contains("圆环") && netease.contains("音符"))
         val apple = read("res/drawable/online_icon_applemusic_normal.xml")
-        assertTrue("Apple Music 须为双音符", apple.contains("双") && apple.contains("音符"))
+        assertTrue("Apple Music 须为双联音符", apple.contains("双联音符"))
         val spotify = read("res/drawable/online_icon_spotube_normal.xml")
         assertTrue("Spotify 须为声波", spotify.contains("声波"))
         val kugou = read("res/drawable/online_icon_kugou_normal.xml")
-        assertTrue("酷狗图标须为实心圆盘挖空K", kugou.contains("实心圆盘") && kugou.contains("K") && kugou.contains("evenOdd"))
+        assertTrue("酷狗须为耳机+音符", kugou.contains("耳机"))
         val youtube = read("res/drawable/online_icon_youtube_normal.xml")
-        assertTrue("YouTube 须为实心圆角矩形挖空三角", youtube.contains("实心") && youtube.contains("三角") && youtube.contains("evenOdd"))
+        assertTrue("YouTube 须为播放键", youtube.contains("播放"))
         // 底栏同款灰/红
         assertTrue("常态灰", bili.contains("#D0D0D0"))
         assertTrue(

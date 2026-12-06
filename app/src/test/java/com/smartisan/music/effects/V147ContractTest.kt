@@ -39,7 +39,7 @@ class V147ContractTest {
         val kugou = platformIconFor("kugou")
         assertTrue("各平台图标须彼此不同", setOf(bili, netease, kugou).size == 3)
         assertEquals(bili, platformIconFor("community.bilibili.music"))
-        assertTrue("须有重绘的 B站图标资源", File("src/main/res/drawable/online_icon_bilibili_normal.xml").exists())
+        assertTrue("须有重绘的 B站图标资源", File("src/main/res/drawable/online_icon_bilibili.xml").exists())
     }
 
     // ③ 平台固定项独立于本地导航 enum：不塞进 MusicDestination，不受 bottomCount=4 限制。

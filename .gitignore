@@ -32,12 +32,3 @@ Thumbs.db
 *.apk
 *.aab
 *.zip
-AGENTS.md
-
-# 内部文档只在本地资料中心，不进公开仓库
-/EVOLUTION.md
-/docs/compose-migration.md
-/docs/ui-architecture.md
-/docs/锤子音乐-技术文档总集.md
-/docs/锤子音乐-研发数据可视化报告.html
-/docs/理解记忆-*.md

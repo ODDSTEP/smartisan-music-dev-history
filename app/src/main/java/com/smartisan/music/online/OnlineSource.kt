@@ -51,11 +51,7 @@ interface OnlineSource {
     suspend fun favorites(page: Int = 0): OnlineResult<PageResult<OnlineTrack>>
 
     /** 现取播放直链（带时效签名/Referer），每次播放前调用。 */
-    /**
-     * 取可播流。quality 为下载品质档（0=最高可用 1=高 2=中 3=省空间，见 DownloadQualityStore）；
-     * 播放调用不传（默认 0=最高），下载按用户设置传入以选择合适码率。各平台实现可忽略该参数。
-     */
-    suspend fun stream(track: OnlineTrack, quality: Int = 0): OnlineResult<OnlineTrack>
+    suspend fun stream(track: OnlineTrack): OnlineResult<OnlineTrack>
 
     suspend fun lyrics(track: OnlineTrack): OnlineResult<List<String>>
 
@@ -82,14 +78,6 @@ interface OnlineSource {
 
     /** 历史上报：播放开始/续播时把该曲目计入平台历史。默认=不支持。 */
     suspend fun reportHistory(track: OnlineTrack): OnlineResult<Unit> = OnlineResult.Success(Unit)
-
-    /** [V172] 点赞状态查询（B站=点赞/取消赞）。默认=不支持。 */
-    suspend fun likeState(track: OnlineTrack): OnlineResult<Boolean> =
-        OnlineResult.Error("该平台不支持点赞")
-
-    /** [V172] 点赞 / 取消点赞。默认=不支持。 */
-    suspend fun setLike(track: OnlineTrack, liked: Boolean): OnlineResult<Unit> =
-        OnlineResult.Error("该平台不支持点赞")
 
     /** 播放进度心跳（秒）。播放中周期性调用，暂停后由调用方停止。默认=空操作。 */
     suspend fun reportProgress(track: OnlineTrack, playedSeconds: Int): OnlineResult<Unit> =

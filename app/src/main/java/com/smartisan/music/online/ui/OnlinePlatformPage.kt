@@ -43,8 +43,6 @@ import kotlinx.coroutines.launch
 internal fun OnlinePlatformPage(
     source: OnlineSource,
     onBack: () -> Unit,
-    // [V172] 在线曲目加入本地播放列表（占位 MediaItem，mediaId 稳定可回查）
-    onAddToPlaylist: (OnlineTrack) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -95,7 +93,6 @@ internal fun OnlinePlatformPage(
                 onEdit = { editingCollection = it },
                 message = message,
                 onMessage = { message = it },
-                onAddToPlaylist = onAddToPlaylist,
             )
         } else {
             Column(Modifier.fillMaxSize()) {

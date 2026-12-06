@@ -59,3 +59,18 @@
 # 反射与 SPI 相关：标签实现靠 TagOptionSingleton + 反射实例化，避免被裁剪后写标签失败
 -keep class org.jaudiotagger.** { *; }
 -keepclassmembers class org.jaudiotagger.** { *; }
+
+# ---------- [在线音乐] Lua 插件运行时（反射加载）----------
+# luaj 通过反射实例化 Lua 库函数类（org.luaj.vm2.lib.**），R8 裁剪会导致插件脚本执行时
+# "attempt to call a nil value"。整包 keep，类量小。
+-keep class org.luaj.vm2.** { *; }
+-dontwarn org.luaj.**
+
+# ---------- [在线音乐] 网络模型（Gson/反射 + 插件 operation 映射）----------
+-keep class com.smartisan.music.online.** { *; }
+-keep class com.smartisan.music.updater.** { *; }
+
+# ---------- 网络库 ----------
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn com.google.zxing.**

@@ -218,10 +218,6 @@ internal object ApeTranscoder {
      * 调用方不缓存该结果，且 [transcodeIfNeeded] 侧会打日志方便诊断权限问题。
      */
     private fun peekNeedsTranscode(context: Context, uri: Uri): Boolean? = runCatching {
-        // [V172·在线流日志降噪] http(s) 流不归 ContentResolver 管，openInputStream 必然抛
-        // FileNotFoundException "No content provider"，每条在线歌都刷一条 E 级堆栈。
-        // 在线流是否需要 App 解码由 FlavorDecodeFrontend/OnlineBridge 决策，这里直接返回未知。
-        if (uri.scheme == "http" || uri.scheme == "https") return@runCatching null
         // [1.4.28] 打不开流必须返回 null（未知），不能当 false（不需要转码）：
         // 旧写法 `?.use {} ?: false` 把权限缺失/文件暂不可读当成「探测结论」并写入缓存，
         // 权限恢复后该文件仍被判「无需转码」，冷门格式永久 3003。

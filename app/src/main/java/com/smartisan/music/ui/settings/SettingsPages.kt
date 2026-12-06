@@ -125,19 +125,6 @@ internal fun SettingsRootPage(
     val zeroLoss by com.smartisan.music.data.settings.UsbZeroLossStore.enabled.collectAsState()
     val fallbackReason by
         com.smartisan.music.playback.UsbExclusiveSinkRef.fallbackReason.collectAsState()
-    // [V172·摘要口径] 「已固定 N 项」必须与「导航栏固定项」页的开关状态同源：
-    // 本地 bottomCount + 已注册且勾选了固定显示的在线平台。此前只算本地 4 项，
-    // 用户固定了 B站后设置页仍显示「已固定 4 项」，与固定项页面的 5 个开启开关矛盾。
-    val dockStore = remember(context) {
-        com.smartisan.music.online.OnlineDockStore(context)
-    }
-    val dockedIds by dockStore.dockedSourceIds.collectAsState(
-        initial = com.smartisan.music.online.OnlineDockStore.DefaultDocked.toList()
-    )
-    val onlineSources by com.smartisan.music.online.SourceRegistry.sources.collectAsState(
-        initial = emptyList()
-    )
-    val dockedOnlineCount = onlineSources.count { it.sourceId in dockedIds }
     SettingsScaffold(active, stringResource(R.string.setting), onClose, modifier, complete = true) {
         // [1.4.25·R46] 卡内顺序（用户拍板）：沉浸模式→底栏可见数→图标文字提示→
         // 专辑页播放栏→通知栏布局→对调排序/播放栏(R53)→文字滚动(R44)。
@@ -161,12 +148,11 @@ internal fun SettingsRootPage(
                 { enabled -> scope.launch { uiStore.setImmersiveModeEnabled(enabled) } },
             )
             // 2) 底栏可见数
-            val pinnedCount = navigationSettings.layout.bottomCount + dockedOnlineCount
             val pinned =
                 pluralStringResource(
                     R.plurals.bottom_tab_pinned_count,
-                    pinnedCount,
-                    pinnedCount,
+                    navigationSettings.layout.bottomCount,
+                    navigationSettings.layout.bottomCount,
                 )
             val more =
                 pluralStringResource(
@@ -909,8 +895,6 @@ internal fun SettingsRootPage(
         // [1.4.47·账号集中管理] 在线音乐账号（登录/退出）从平台页移入设置页统一区。
         SettingsSection(R.string.online_music) {
             com.smartisan.music.online.ui.OnlineAccountsSection()
-            // [V173] 下载品质：全局默认 + 每平台覆盖
-            com.smartisan.music.online.ui.DownloadQualitySection()
         }
         // [1.4.47·插件管理] 已装插件的启用/停用/卸载：默认开可关，用户只用原生源时可全关。
         SettingsSection(R.string.online_plugin_manage) {

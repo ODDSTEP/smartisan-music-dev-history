@@ -98,26 +98,12 @@ internal fun SmartisanBottomTabItem(
                 checked = selected,
             ),
             contentDescription = null,
-            colorFilter =
-                // [V173·在线平台按下态跟随主题] 在线平台图标是单色 vector selector（_down 写死 #F4455D），
-                // 非默认主题下不会像原生 tabbar_*_selector 那样被 RED_ONLY 染色。这里在选中/按下时
-                // 用主题色覆盖，与原生底栏选中态同色；默认彩色主题（palette=null）保持原样零改动。
-                if (overrideIconRes != null && palette != null && (selected || pressed)) {
-                    ColorFilter.tint(palette.onPrimaryContainer)
-                } else if (whiteOnPress && pressed) {
-                    ColorFilter.tint(androidx.compose.ui.graphics.Color.White)
-                } else {
-                    null
-                },
+            colorFilter = if (whiteOnPress && pressed) ColorFilter.tint(androidx.compose.ui.graphics.Color.White) else null,
             modifier =
-                // [V171·恢复原文件原样] 本地 tabbar_*.png 回到 V160 之前的写法：**不加任何 size 约束**，
-                // 由 Column 高度自然约束、按 intrinsic 原样绘制（不重采样 → 不糊）。
-                // 只有在线平台是 vector（无 intrinsic 尺寸），才单独给一个与本地图标视觉等大的 24dp。
-                if (overrideIconRes != null) {
-                    Modifier.size(dimensionResource(R.dimen.bottom_bar_icon_size))
-                } else {
-                    Modifier
-                }
+                // [V171·恢复原大小] tabbar_*.png 在 drawable-xxhdpi 是 80px → 80/3 ≈ 26.7dp，
+                // 这是用户认可的原尺寸。V160 曾锁 standard_icon_size(36dp)，把图标放大 35%，
+                // 连带把 9sp 文字的位置也挤动。现改回 27dp，本地 PNG 与在线平台 vector 同用此值。
+                Modifier.size(dimensionResource(R.dimen.bottom_bar_icon_size))
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale

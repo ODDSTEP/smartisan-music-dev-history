@@ -29,7 +29,6 @@ import com.smartisan.music.ui.genre.GenrePage
 import com.smartisan.music.ui.loved.LovedSongsPage
 import com.smartisan.music.ui.more.MorePage
 import com.smartisan.music.ui.navigation.MusicDestination
-import com.smartisan.music.online.OnlineTrack
 import com.smartisan.music.ui.playlist.PlaylistPage
 import com.smartisan.music.ui.songs.SongsPage
 
@@ -40,8 +39,6 @@ internal fun MusicTabContent(
     overflowDestinations: List<MusicDestination>,
     mediaItems: List<MediaItem>,
     favoriteRecords: List<FavoriteSongRecord>,
-    /** [V172] 在线曲目元数据缓存：本地歌单/我喜欢里的在线 mediaId 靠它重建曲目行 */
-    onlineTracksById: Map<String, OnlineTrack> = emptyMap(),
     libraryLoaded: Boolean,
     songsEditMode: Boolean,
     selectedSongIds: Set<String>,
@@ -173,7 +170,6 @@ internal fun MusicTabContent(
             MusicDestination.Playlist ->
                 PlaylistPage(
                     mediaItems = mediaItems,
-                    onlineTracksById = onlineTracksById,
                     libraryLoaded = libraryLoaded,
                     active = true,
                     hiddenMediaIds = hiddenMediaIds,
@@ -219,7 +215,6 @@ internal fun MusicTabContent(
                 LovedSongsPage(
                     active = true,
                     mediaItems = mediaItems,
-                    onlineTracksById = onlineTracksById,
                     favoriteRecords = favoriteRecords,
                     hiddenMediaIds = hiddenMediaIds,
                     libraryLoaded = libraryLoaded,

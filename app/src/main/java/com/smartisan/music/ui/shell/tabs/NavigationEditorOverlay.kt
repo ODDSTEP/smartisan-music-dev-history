@@ -97,15 +97,12 @@ internal fun NavigationEditorOverlay(
             // 与「风格/我喜欢的音乐/文件夹」视觉完全同构，不再自造chip框、不再只能勾选不能调位。
             if (availableOnlineDocks.isNotEmpty()) {
                 Column(
-                    // [V171·对齐] 去掉水平 padding：旧版 12dp 让在线行整体内缩，
-                    // 与下方「更多」区 5 等分的列位置对不上。提示文字自己带 12dp 即可。
                     Modifier.fillMaxWidth()
                         .background(colorResource(R.color.tab_bar_top_background))
-                        .padding(vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     BasicText(
                         stringResource(R.string.navigation_editor_online_hint),
-                        modifier = Modifier.padding(horizontal = 12.dp),
                         style = androidx.compose.ui.text.TextStyle(
                             color = colorResource(R.color.setting_item_summary_text_color),
                             fontSize = 12.sp,
@@ -136,24 +133,18 @@ internal fun NavigationEditorOverlay(
                                                 dockPointer = (dockBounds[dock.sourceId]?.topLeft ?: Offset.Zero) + change.position
                                             },
                                             onDragEnd = {
-                                                // [V173] 落到未固定项上=把自己拖出底栏（移出）；
-                                                // 落到已固定项上=交换顺序（真正可调位置，非移队尾）。
+                                                // 落到哪个在线平台项上就与它交换顺序（真正可调位置，非移队尾）。
                                                 dockBounds.entries
                                                     .firstOrNull { it.key != dock.sourceId && it.value.contains(dockPointer) }
                                                     ?.key
                                                     ?.let { targetId ->
-                                                        val targetIsDocked = targetId in draftDockedSourceIds
-                                                        if (!targetIsDocked) {
-                                                            onDockToggle(dock.sourceId, false) // 拖出底栏
-                                                        } else {
-                                                            val reordered = draftDockedSourceIds.toMutableList()
-                                                            val a = reordered.indexOf(dock.sourceId)
-                                                            val b = reordered.indexOf(targetId)
-                                                            if (a >= 0 && b >= 0) {
-                                                                reordered[a] = targetId
-                                                                reordered[b] = dock.sourceId
-                                                                onDockReorder(reordered.toList())
-                                                            }
+                                                        val reordered = draftDockedSourceIds.toMutableList()
+                                                        val a = reordered.indexOf(dock.sourceId)
+                                                        val b = reordered.indexOf(targetId)
+                                                        if (a >= 0 && b >= 0) {
+                                                            reordered[a] = targetId
+                                                            reordered[b] = dock.sourceId
+                                                            onDockReorder(reordered.toList())
                                                         }
                                                     }
                                                 dockDraggingId = null
@@ -173,45 +164,9 @@ internal fun NavigationEditorOverlay(
                                 )
                             }
                         }
-                        // 未固定的平台：点击加入底栏，长按拖拽到已固定项=加入底栏并插到该位置，
-                        // 与原生「更多区项拖到底栏区」交互一致（V173：不再是只能点击）。
+                        // 未固定的平台：点一下加入底栏（同样图标+名称样式）。
                         undockedDocks.forEach { dock ->
-                            Box(
-                                Modifier.weight(1f)
-                                    .height(64.dp)
-                                    .onGloballyPositioned { dockBounds[dock.sourceId] = it.boundsInRoot() }
-                                    .graphicsLayer { alpha = if (dockDraggingId == dock.sourceId) 0.35f else 1f }
-                                    .pointerInput(dock.sourceId) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = { dockDraggingId = dock.sourceId },
-                                            onDrag = { change, _ ->
-                                                change.consume()
-                                                dockPointer = (dockBounds[dock.sourceId]?.topLeft ?: Offset.Zero) + change.position
-                                            },
-                                            onDragEnd = {
-                                                // 拖到已固定项上=加入底栏：先 toggle 加入，再把它换到目标位置。
-                                                dockBounds.entries
-                                                    .firstOrNull { it.key != dock.sourceId && it.value.contains(dockPointer) }
-                                                    ?.key
-                                                    ?.let { targetId ->
-                                                        onDockToggle(dock.sourceId, true)
-                                                        // 目标若在底栏，调整顺序使新加入项紧邻目标位置
-                                                        val current = draftDockedSourceIds.toMutableList()
-                                                        if (targetId in current && dock.sourceId in current) {
-                                                            val from = current.indexOf(dock.sourceId)
-                                                            val to = current.indexOf(targetId)
-                                                            current.removeAt(from)
-                                                            current.add(to.coerceAtMost(current.size), dock.sourceId)
-                                                            onDockReorder(current.toList())
-                                                        }
-                                                    }
-                                                dockDraggingId = null
-                                            },
-                                            onDragCancel = { dockDraggingId = null },
-                                        )
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
+                            Box(Modifier.weight(1f).height(64.dp), contentAlignment = Alignment.Center) {
                                 SmartisanBottomTabItem(
                                     destination = MusicDestination.More,
                                     selected = false,

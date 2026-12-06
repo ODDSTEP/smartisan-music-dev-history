@@ -75,17 +75,11 @@ class V155ContractTest {
     }
 
     @Test
-    fun `无后缀死图标已清理且selector只引用normal与down`() {
-        // [V172] 以前仓库里同时存在 online_icon_x.xml（无人引用）和 online_icon_x_normal/down.xml
-        // （selector 实际引用），改图标时极易改错文件。死文件已删除，这里锁住「只有一套真相源」。
+    fun `6个遗留无后缀图标同样无偏移`() {
         listOf("bilibili", "netease", "applemusic", "spotube", "kugou", "youtube").forEach { p ->
-            assertTrue(
-                "$p 不得再有无人引用的无后缀图标",
-                !File("src/main/res/drawable/online_icon_$p.xml").exists(),
-            )
-            val sel = read("res/drawable/online_icon_${p}_selector.xml")
-            assertTrue("$p selector 须引用 _normal", sel.contains("@drawable/online_icon_${p}_normal"))
-            assertTrue("$p selector 须引用 _down", sel.contains("@drawable/online_icon_${p}_down"))
+            val src = read("res/drawable/online_icon_${p}.xml")
+            assertTrue("$p 遗留图标不得有 translate", !src.contains("translateX"))
+            assertTrue("$p 遗留图标视口须为 40", src.contains("android:viewportWidth=\"40\""))
         }
     }
 }

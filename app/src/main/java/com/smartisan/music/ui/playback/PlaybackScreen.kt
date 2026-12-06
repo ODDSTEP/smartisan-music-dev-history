@@ -53,7 +53,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.smartisan.music.R
-import com.smartisan.music.online.OnlineTrack
 import com.smartisan.music.data.favorite.FavoriteSongsRepository
 import com.smartisan.music.platform.media.audioMediaItemUri
 import com.smartisan.music.data.playlist.PlaylistRepository
@@ -94,7 +93,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 private data class PlaybackCoverPageState(
@@ -186,9 +184,6 @@ fun PlaybackScreen(
     var showAudioOutputDialog by rememberSaveable { mutableStateOf(false) }
     // [V165] 歌词设置弹层（挂载/嵌入）
     var showLyricsManage by rememberSaveable { mutableStateOf(false) }
-    // [V172] 在线曲目：更改收藏夹面板 + 点赞状态（大播放页直接做，不再提示去别处）
-    var onlineManageTrack by remember { mutableStateOf<OnlineTrack?>(null) }
-    var onlineLiked by remember { mutableStateOf(false) }
     var currentVisualPage by rememberSaveable { mutableStateOf(PlaybackVisualPage.Cover) }
     var keepLyricsScreenAwake by rememberSaveable { mutableStateOf(false) }
     var sleepTimerWasActive by remember { mutableStateOf(false) }
@@ -821,21 +816,6 @@ fun PlaybackScreen(
     val currentMediaItem = state.mediaItem
     val currentMediaId = currentMediaItem?.mediaId
     val currentIsExternalAudio = currentMediaItem?.isExternalAudioLaunchItem() == true
-    // [V172] 在线曲目：切歌后同步点赞状态（喜欢/取消喜欢按键文案与红心）
-    LaunchedEffect(currentMediaId) {
-        onlineLiked = false
-        val id = currentMediaId ?: return@LaunchedEffect
-        if (!com.smartisan.music.online.OnlinePlaybackBridge.isOnline(id)) return@LaunchedEffect
-        val item = currentMediaItem ?: return@LaunchedEffect
-        val track = com.smartisan.music.online.OnlinePlaybackBridge.trackFromMediaItem(item)
-            ?: return@LaunchedEffect
-        val source = com.smartisan.music.online.SourceRegistry.get(track.sourceId)
-            ?: return@LaunchedEffect
-        when (val r = source.likeState(track)) {
-            is com.smartisan.music.online.OnlineResult.Success -> onlineLiked = r.data
-            else -> onlineLiked = false
-        }
-    }
     val favoriteEnabled =
         !currentIsExternalAudio && !currentMediaId.isNullOrBlank() && currentMediaId in favoriteIds
     val coverPreviewPositionMs = coverPageState.previewPositionMs
@@ -1520,7 +1500,6 @@ fun PlaybackScreen(
             onlineMode = currentMediaId?.let {
                 com.smartisan.music.online.OnlinePlaybackBridge.isOnline(it)
             } == true,
-            onlineLiked = onlineLiked,
             onOnlineAddNext = {
                 showMorePanel = false
                 state.mediaItem?.let { item ->
@@ -1531,90 +1510,16 @@ fun PlaybackScreen(
                 }
             },
             onOnlineChangeCollection = {
-                // [V172] 菜单内直接打开「更改收藏夹」面板，不再提示去别处（脱裤子放屁）。
                 showMorePanel = false
-                onlineManageTrack =
-                    state.mediaItem?.let {
-                        com.smartisan.music.online.OnlinePlaybackBridge.trackFromMediaItem(it)
-                    }
+                android.widget.Toast.makeText(context, "请到该平台的收藏夹列表里更改收藏夹", android.widget.Toast.LENGTH_SHORT).show()
             },
             onOnlineCancelFavorite = {
                 showMorePanel = false
-                val item = state.mediaItem ?: return@PlaybackMoreActionOverlays
-                val track =
-                    com.smartisan.music.online.OnlinePlaybackBridge.trackFromMediaItem(item)
-                        ?: return@PlaybackMoreActionOverlays
-                val source =
-                    com.smartisan.music.online.SourceRegistry.get(track.sourceId)
-                        ?: return@PlaybackMoreActionOverlays
-                scope.launch {
-                    val inIds = when (val r = source.favoriteState(track)) {
-                        is com.smartisan.music.online.OnlineResult.Success -> r.data.inCollectionIds
-                        else -> emptyList()
-                    }
-                    val msg = when (val r = source.setFavorite(track, emptyList(), inIds)) {
-                        is com.smartisan.music.online.OnlineResult.Success -> "已取消收藏"
-                        is com.smartisan.music.online.OnlineResult.Error -> "取消收藏失败：${r.reason}"
-                    }
-                    context.toastText(msg)
-                }
+                android.widget.Toast.makeText(context, "请到该平台的收藏夹列表里取消收藏", android.widget.Toast.LENGTH_SHORT).show()
             },
             onOnlineViewArtist = {
-                // [V173·没反应根治] 统一走 OnlineIntents：App scheme→网页→搜索三级兜底 + toast 反馈，
-                // 不再静默 return。取不到 track 也明确告知，而不是点了毫无反应。
                 showMorePanel = false
-                val item = state.mediaItem
-                val track = item?.let { com.smartisan.music.online.OnlinePlaybackBridge.trackFromMediaItem(it) }
-                if (track == null) {
-                    context.toastText(context.getString(R.string.online_view_uploader_unavailable))
-                } else {
-                    com.smartisan.music.online.OnlineIntents.openUploader(context, track)
-                }
-            },
-            // [V173·下载入口] 大播放页在线曲目下载
-            onOnlineDownload = {
-                showMorePanel = false
-                val item = state.mediaItem
-                val track = item?.let { com.smartisan.music.online.OnlinePlaybackBridge.trackFromMediaItem(it) }
-                if (track == null) {
-                    context.toastText("无法获取曲目信息")
-                } else {
-                    scope.launch {
-                        val source = com.smartisan.music.online.SourceRegistry.get(track.sourceId)
-                        if (source == null) {
-                            context.toastText("平台未加载")
-                        } else {
-                            val global = com.smartisan.music.data.settings.DownloadQualityStore.globalFlow(context).firstOrNull()
-                                ?: com.smartisan.music.data.settings.DownloadQualityStore.HIGHEST
-                            val per = com.smartisan.music.data.settings.DownloadQualityStore.platformFlow(context, track.sourceId).firstOrNull()
-                            when (val r = com.smartisan.music.online.OnlineDownloadManager.download(context, track, source, per ?: global)) {
-                                is com.smartisan.music.online.OnlineResult.Success -> context.toastText("已下载：${r.data}")
-                                is com.smartisan.music.online.OnlineResult.Error -> context.toastText("下载失败：${r.reason}")
-                            }
-                        }
-                    }
-                }
-            },
-            onOnlineLikeToggle = {
-                showMorePanel = false
-                val item = state.mediaItem ?: return@PlaybackMoreActionOverlays
-                val track =
-                    com.smartisan.music.online.OnlinePlaybackBridge.trackFromMediaItem(item)
-                        ?: return@PlaybackMoreActionOverlays
-                val source =
-                    com.smartisan.music.online.SourceRegistry.get(track.sourceId)
-                        ?: return@PlaybackMoreActionOverlays
-                val target = !onlineLiked
-                scope.launch {
-                    val msg = when (val r = source.setLike(track, target)) {
-                        is com.smartisan.music.online.OnlineResult.Success -> {
-                            onlineLiked = target
-                            if (target) "已喜欢" else "已取消喜欢"
-                        }
-                        is com.smartisan.music.online.OnlineResult.Error -> "操作失败：${r.reason}"
-                    }
-                    context.toastText(msg)
-                }
+                android.widget.Toast.makeText(context, "UP主作品请到该平台的收藏夹页查看", android.widget.Toast.LENGTH_SHORT).show()
             },
         )
         AudioOutputOverlay(
@@ -1623,22 +1528,6 @@ fun PlaybackScreen(
             onDismissRequest = { showAudioOutputDialog = false },
             modifier = Modifier.fillMaxSize().zIndex(9f),
         )
-        // [V172] 在线曲目「更改收藏夹」面板（复用收藏夹页同款，大播放页内直接做）
-        onlineManageTrack?.let { track ->
-            val source =
-                com.smartisan.music.online.SourceRegistry.get(track.sourceId)
-            if (source != null) {
-                com.smartisan.music.online.ui.FavoriteManagerSheet(
-                    source = source,
-                    track = track,
-                    onDismiss = { onlineManageTrack = null },
-                    onDone = { msg ->
-                        onlineManageTrack = null
-                        context.toastText(msg)
-                    },
-                )
-            }
-        }
         // [V165] 歌词设置（挂载/嵌入）——浮层栈末尾，zIndex 最高
         com.smartisan.music.ui.components.LyricsManageOverlay(
             visible = showLyricsManage,

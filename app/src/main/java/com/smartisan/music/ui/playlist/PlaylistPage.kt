@@ -34,10 +34,6 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.zIndex
 import androidx.media3.common.MediaItem
-import com.smartisan.music.online.OnlinePlaybackBridge
-import com.smartisan.music.online.OnlineTrack
-import com.smartisan.music.online.SourceRegistry
-import com.smartisan.music.online.OnlineResult
 import com.smartisan.music.R
 import com.smartisan.music.data.playlist.PlaylistCreateResult
 import com.smartisan.music.data.playlist.PlaylistRenameResult
@@ -96,7 +92,6 @@ internal enum class PlaylistDeleteRequest {
 @Composable
 internal fun PlaylistPage(
     mediaItems: List<MediaItem>,
-    onlineTracksById: Map<String, OnlineTrack> = emptyMap(),
     libraryLoaded: Boolean,
     active: Boolean,
     hiddenMediaIds: Set<String>,
@@ -108,7 +103,6 @@ internal fun PlaylistPage(
 ) {
     val context = LocalContext.current
     val browser = LocalPlaybackBrowser.current
-    val onlineController = com.smartisan.music.playback.LocalPlaybackController.current
     val scope = rememberCoroutineScope()
     val playlistRepository =
         remember(context.applicationContext) {
@@ -149,10 +143,7 @@ internal fun PlaylistPage(
     val detailTitle = activePlaylist?.name ?: activeSummary?.name ?: target?.title.orEmpty()
     val detailTracks =
         remember(activePlaylist, songsById) {
-            activePlaylist?.mediaIds?.mapNotNull { id ->
-                songsById[id]
-                    ?: onlineTracksById[id]?.let(OnlinePlaybackBridge::buildPlaceholderMediaItem)
-            }.orEmpty()
+            activePlaylist?.mediaIds?.mapNotNull(songsById::get).orEmpty()
         }
     val detailPlaylistHasKnownTracks =
         activePlaylist?.mediaIds?.isNotEmpty() == true ||
@@ -369,22 +360,7 @@ internal fun PlaylistPage(
                                 if (detailSnapshot.tracks.isEmpty()) {
                                     return@PlaylistDetailPage
                                 }
-                                if (detailSnapshot.tracks.none { OnlinePlaybackBridge.isOnline(it.mediaId) }) {
-                                    browser.replaceQueueAndPlayShuffled(detailSnapshot.tracks)
-                                } else {
-                                    // [V172·混合队列随机播放] 在线占位项先取流成可播项，再整体随机
-                                    scope.launch {
-                                        val playable =
-                                            OnlinePlaybackBridge.prepareMixedQueue(
-                                                context, detailSnapshot.tracks, onlineTracksById,
-                                            )
-                                        if (playable.isEmpty()) {
-                                            android.widget.Toast.makeText(context, "没有可播放的曲目", android.widget.Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            browser.replaceQueueAndPlayShuffled(playable)
-                                        }
-                                    }
-                                }
+                                browser.replaceQueueAndPlayShuffled(detailSnapshot.tracks)
                             },
                             onDeletePlaylist = {
                                 deleteRequest = PlaylistDeleteRequest.DetailPlaylist
@@ -429,37 +405,7 @@ internal fun PlaylistPage(
                                         selectedTrackIds.togglePlaylistSelection(item.mediaId)
                                     return@PlaylistDetailPage
                                 }
-                                if (OnlinePlaybackBridge.isOnline(item.mediaId)) {
-                                    // [V172] 在线曲目占位项：按 source 现取流再播，不能把无 uri 的项交给本地播放器
-                                    val source = onlineTracksById[item.mediaId]?.let { SourceRegistry.get(it.sourceId) }
-                                    if (source == null || onlineController == null) {
-                                        android.widget.Toast.makeText(context, "播放器未就绪", android.widget.Toast.LENGTH_SHORT).show()
-                                        return@PlaylistDetailPage
-                                    }
-                                    val onlineTracks =
-                                        detailSnapshot.tracks.mapNotNull { onlineTracksById[it.mediaId] }
-                                    scope.launch {
-                                        when (val r =
-                                            OnlinePlaybackBridge.play(
-                                                context = context.applicationContext,
-                                                controller = onlineController,
-                                                request = OnlinePlaybackBridge.PlayRequest(
-                                                    onlineTracks, 0, source,
-                                                    OnlinePlaybackBridge.PlayMode.SEQUENTIAL,
-                                                ),
-                                                onNotice = { msg ->
-                                                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
-                                                },
-                                            )
-                                        ) {
-                                            is OnlineResult.Error ->
-                                                android.widget.Toast.makeText(context, r.reason, android.widget.Toast.LENGTH_LONG).show()
-                                            else -> Unit
-                                        }
-                                    }
-                                } else {
-                                    browser.replaceQueueAndPlay(detailSnapshot.tracks, index, keepShuffle = true)
-                                }
+                                browser.replaceQueueAndPlay(detailSnapshot.tracks, index, keepShuffle = true)
                             },
                             onTrackMoreClick = onTrackMoreClick,
                             modifier = Modifier.fillMaxSize(),
