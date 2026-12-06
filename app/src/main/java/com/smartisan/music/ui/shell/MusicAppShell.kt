@@ -232,6 +232,10 @@ private fun MusicAppShellContent(
             FileScanSettingsStore(context.applicationContext)
         }
     val favoriteIds by favoriteRepository.observeFavoriteIds().collectAsState(initial = emptySet())
+    // [V172] 在线曲目元数据缓存：本地歌单/我喜欢里出现的在线 mediaId 靠它重建曲目行
+    val onlineTracksById by com.smartisan.music.online.OnlineTrackCache
+        .observeAll(context.applicationContext)
+        .collectAsState(initial = emptyMap())
     val libraryExclusions by
         libraryExclusionsStore.exclusions.collectAsState(initial = LibraryExclusions())
     val playbackSettings by
@@ -968,6 +972,14 @@ private fun MusicAppShellContent(
                         com.smartisan.music.online.ui.OnlinePlatformPage(
                             source = dockSource,
                             onBack = { activeOnlineDockSourceId = null },
+                            onAddToPlaylist = { track ->
+                                requestAddToPlaylist(
+                                    listOf(
+                                        com.smartisan.music.online.OnlinePlaybackBridge
+                                            .buildPlaceholderMediaItem(track)
+                                    )
+                                )
+                            },
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else Column(modifier = Modifier.fillMaxSize()) {
@@ -1091,6 +1103,7 @@ private fun MusicAppShellContent(
                             overflowDestinations = overflowDestinations,
                             mediaItems = visibleLibraryItems,
                             favoriteRecords = favoriteRecords,
+                            onlineTracksById = onlineTracksById,
                             libraryLoaded = library.loaded,
                             songsEditMode = destination == MusicDestination.Songs && songsEditMode,
                             selectedSongIds = selectedSongIds,

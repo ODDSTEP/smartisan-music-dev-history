@@ -97,12 +97,15 @@ internal fun NavigationEditorOverlay(
             // 与「风格/我喜欢的音乐/文件夹」视觉完全同构，不再自造chip框、不再只能勾选不能调位。
             if (availableOnlineDocks.isNotEmpty()) {
                 Column(
+                    // [V171·对齐] 去掉水平 padding：旧版 12dp 让在线行整体内缩，
+                    // 与下方「更多」区 5 等分的列位置对不上。提示文字自己带 12dp 即可。
                     Modifier.fillMaxWidth()
                         .background(colorResource(R.color.tab_bar_top_background))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(vertical = 10.dp),
                 ) {
                     BasicText(
                         stringResource(R.string.navigation_editor_online_hint),
+                        modifier = Modifier.padding(horizontal = 12.dp),
                         style = androidx.compose.ui.text.TextStyle(
                             color = colorResource(R.color.setting_item_summary_text_color),
                             fontSize = 12.sp,

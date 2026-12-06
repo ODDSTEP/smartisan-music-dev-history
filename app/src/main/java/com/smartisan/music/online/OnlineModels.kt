@@ -17,6 +17,8 @@ data class OnlineTrack(
     val durationMs: Long = 0L,
     /** 平台标识（bilibili / netease / 插件 id），用于回调正确的 source。 */
     val sourceId: String,
+    /** [V172] UP主/歌手在平台侧的用户 id（B站=mid）。用于「查看UP主」直接跳平台主页。 */
+    val artistId: String = "",
     /** 可选：直接可播的 URL（已有稳定直链时填，省一次 stream 调用）。 */
     val streamUrl: String? = null,
     /** [V167] 备用流地址（B站 dash.audio[].backup_url 的其它 CDN 节点）。

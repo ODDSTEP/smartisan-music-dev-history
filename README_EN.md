@@ -21,11 +21,9 @@ Smartisan Music is one of the clearest expressions of that idea. Its turntable, 
 
 Smartisan OS has left the stage, so this project uses Smartisan Music 8.1.0 as its visual and interaction reference and rebuilds it with a modern Android stack. The interface is built entirely with Jetpack Compose and custom Smartisan components, preserving the original drawables, NinePatch assets, selectors, visual language, and layout proportions. Media scanning, background playback, queues, favorites, playlists, and persistence are rebuilt entirely on public Android APIs. The local side reads and plays audio stored on the device with no built-in content catalog; online music connects to third-party public sources only when the user opts in (see below), and the app itself operates no account system or media distribution service.
 
-> **Current version: 1.5.1 (versionCode 124)** · signed `CN=Chuizi Music`. Installers are on [Releases](https://github.com/ODDSTEP/SmartisanMusic-Revived/releases). Online source repo: [chuizi-music-sources](https://github.com/ODDSTEP/chuizi-music-sources). Dev stats (auto-fetched by "Support developer"): [smartisan-music-dev-stats](https://github.com/ODDSTEP/smartisan-music-dev-stats); development history: [smartisan-music-dev-history](https://github.com/ODDSTEP/smartisan-music-dev-history).
+> **Current version: 1.5.2 (versionCode 125)** · signed `CN=Chuizi Music`. Installers are on [Releases](https://github.com/ODDSTEP/SmartisanMusic-Revived/releases). Online source repo: [chuizi-music-sources](https://github.com/ODDSTEP/chuizi-music-sources). Dev stats (auto-fetched by "Support developer"): [smartisan-music-dev-stats](https://github.com/ODDSTEP/smartisan-music-dev-stats); development history: [smartisan-music-dev-history](https://github.com/ODDSTEP/smartisan-music-dev-history).
 >
-> This project was forked from an open-source reference project (whose release was **0.3.0**). Two documents describe "how we differ from upstream" from different angles — please don't confuse them:
-> - **[EVOLUTION.md](EVOLUTION.md)** — our **evolution / net additions since upstream 0.3.0**: what we built on top of that starting point (hi-res audio stack, USB DAC exclusivity, DSD/BASS transcoding, diagnostics module, metadata governance, etc.).
-> - **[CHANGELOG.md](CHANGELOG.md)** / [full changelog](docs/锤子音乐-完整更新日志.md) — our **own version-by-version history** (what changed in each 1.4.x release).
+> This project was forked from an open-source reference project (whose release was **0.3.0**) and rebuilds the interface and playback pipeline on top of it. See **[CHANGELOG.md](CHANGELOG.md)** for user-visible changes in each release.
 
 ## Improvements over the original
 
@@ -113,8 +111,6 @@ Album artwork, artist information, and music content visible in screenshots rema
 | Online sources | OkHttp `4.12.0`, zxing `3.5.3` (QR login), LuaJ `3.0.1` (Lazer-compatible plugin runtime) |
 | SDK | `minSdk 27` / `targetSdk 36` / `compileSdk 37` |
 
-See [UI architecture](docs/ui-architecture.md) for package boundaries, shared components, and state ownership.
-
 ## Build
 
 Install JDK 21 and the Android SDK, then run:
@@ -137,7 +133,7 @@ export SMARTISAN_KEY_PASS=<key password>
 
 The release APK is written to `app/build/outputs/apk/release/` as `ChuiziMusic-<versionName>.apk`. The version is defined in [app/build.gradle.kts](app/build.gradle.kts). Your own key only signs your local builds and is unrelated to any upstream release.
 
-Build Compose UI tests with `./gradlew assembleDebugAndroidTest`; this does not run them on a device. More material is in [docs](docs/) (user guide, full changelog, UI architecture, Compose migration notes).
+Build Compose UI tests with `./gradlew assembleDebugAndroidTest`; this does not run them on a device. The full user guide is at [docs/锤子音乐-软件介绍与使用说明.html](docs/锤子音乐-软件介绍与使用说明.html).
 
 ## License
 

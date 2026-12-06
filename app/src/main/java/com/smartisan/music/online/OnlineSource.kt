@@ -79,6 +79,14 @@ interface OnlineSource {
     /** 历史上报：播放开始/续播时把该曲目计入平台历史。默认=不支持。 */
     suspend fun reportHistory(track: OnlineTrack): OnlineResult<Unit> = OnlineResult.Success(Unit)
 
+    /** [V172] 点赞状态查询（B站=点赞/取消赞）。默认=不支持。 */
+    suspend fun likeState(track: OnlineTrack): OnlineResult<Boolean> =
+        OnlineResult.Error("该平台不支持点赞")
+
+    /** [V172] 点赞 / 取消点赞。默认=不支持。 */
+    suspend fun setLike(track: OnlineTrack, liked: Boolean): OnlineResult<Unit> =
+        OnlineResult.Error("该平台不支持点赞")
+
     /** 播放进度心跳（秒）。播放中周期性调用，暂停后由调用方停止。默认=空操作。 */
     suspend fun reportProgress(track: OnlineTrack, playedSeconds: Int): OnlineResult<Unit> =
         OnlineResult.Success(Unit)

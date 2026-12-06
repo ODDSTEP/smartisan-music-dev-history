@@ -18,20 +18,26 @@ import androidx.compose.ui.unit.Dp
 /** A page supplies one live title slot; the surrounding stack owns where it is rendered. */
 @Stable
 internal class ProjectedNavigationTitle {
-    private var owner: Any? = null
+    /**
+     * [V172·顶栏整条变白根治] 旧实现是**单槽**（owner/content 各一份）：
+     * 根页 attach → 进详情 attach（覆盖）→ 详情退出 detach（清空 content），
+     * 但根页的 DisposableEffect 不会重跑，于是根页标题永久为 null；
+     * 本地又因走了投影分支只画 Spacer，整条顶栏就全白（用户图：播放列表页反复进出后顶栏空白）。
+     * 改为**栈**：后 attach 的压栈，detach 时弹掉自己并恢复上一个 owner 的内容。
+     */
+    private val stack = mutableListOf<Pair<Any, @Composable () -> Unit>>()
     var content by mutableStateOf<(@Composable () -> Unit)?>(null)
         private set
 
     fun attach(token: Any, content: @Composable () -> Unit) {
-        owner = token
+        stack.removeAll { it.first === token }
+        stack.add(token to content)
         this.content = content
     }
 
     fun detach(token: Any) {
-        if (owner === token) {
-            owner = null
-            content = null
-        }
+        val removed = stack.removeAll { it.first === token }
+        if (removed) this.content = stack.lastOrNull()?.second
     }
 }
 

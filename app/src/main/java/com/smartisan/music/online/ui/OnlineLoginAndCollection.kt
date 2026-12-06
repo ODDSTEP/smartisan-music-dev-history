@@ -198,7 +198,7 @@ internal fun LoginSheet(
         )
         Column(
             Modifier.fillMaxWidth()
-                .cardTextureMonet(R.drawable.menu_dialog_background)
+                .cardTextureMonet(R.drawable.revone_global_dialog_shape_background)
                 .padding(horizontal = dimensionResource(R.dimen.menu_dialog_horizontal_distance))
                 .padding(vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

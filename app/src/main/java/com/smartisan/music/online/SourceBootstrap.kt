@@ -38,11 +38,29 @@ object SourceBootstrap {
         // 2) 释放并注册内置官方源（首次启动/升级时复制 assets）
         PluginManager.installBundled(app, BUNDLED_PLUGINS)
         PluginManager.refreshInstalled(app)
-        PluginManager.installed.value
+        val installed = PluginManager.installed.value
+        var okCount = 0
+        installed
             .filter { PluginManager.isEnabled(app, it.id) }
             .forEach { manifest ->
-                PluginSource.create(app, manifest)?.let(SourceRegistry::register)
+                val src = PluginSource.create(app, manifest)
+                if (src != null) {
+                    SourceRegistry.register(src)
+                    okCount++
+                } else {
+                    // [V171] 装了却看不到入口时，靠这一行判断是「没装」还是「Lua 加载失败」
+                    com.smartisan.music.diagnostics.AppLog.w(
+                        "SourceBootstrap",
+                        "插件加载失败未注册: id=${manifest.id} name=${manifest.name}",
+                    )
+                }
             }
+        com.smartisan.music.diagnostics.AppLog.i(
+            "SourceBootstrap",
+            "在线源注册完成: 已装插件=${installed.size} 启用并加载成功=$okCount " +
+                "总源数=${SourceRegistry.sources.value.size} " +
+                "列表=${SourceRegistry.sources.value.joinToString { it.sourceId }}",
+        )
         bootstrapped = true
     }
 }

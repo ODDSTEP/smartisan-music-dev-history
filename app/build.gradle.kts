@@ -45,8 +45,8 @@ android {
         // [V169] B站取流403根治（桌面UA）+ 真流播（边下边播）+ 支付跳转 + 研发数据口径整改。
         // [V170] 赞助方向纠错（收款码存相册）+ 字幕选轨 + 弹窗就绪 + 日志开关 + 联系开发者。
         // [V171] 底栏尺寸恢复/分组标题固定/收藏夹排序行删除/编辑弹窗对齐标准/字幕改 wbi 接口。
-        versionCode = 124
-        versionName = "1.5.1"
+        versionCode = 125
+        versionName = "1.5.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["appLabel"] = "锤子音乐"

@@ -256,7 +256,7 @@ internal fun LyricsManageOverlay(
             Modifier
                 .fillMaxWidth()
                 .imePadding()
-                .cardTextureMonet(R.drawable.menu_dialog_background)
+                .cardTextureMonet(R.drawable.revone_global_dialog_shape_background)
                 .padding(horizontal = dimensionResource(R.dimen.menu_dialog_horizontal_distance))
                 .padding(top = 10.dp, bottom = 18.dp)
                 .verticalScroll(rememberScrollState()),
@@ -283,6 +283,17 @@ internal fun LyricsManageOverlay(
                         ),
                 )
             }
+            Spacer(Modifier.height(10.dp))
+            // [V172] 选择操作菜单已去掉「歌词」按键，这里提示用户改用唱盘切换歌词
+            BasicText(
+                stringResource(R.string.lyrics_manage_tap_disc_hint),
+                Modifier.fillMaxWidth(),
+                style =
+                    TextStyle(
+                        color = colorResource(R.color.setting_item_summary_text_color),
+                        fontSize = 11.sp,
+                    ),
+            )
             Spacer(Modifier.height(10.dp))
             // 选择歌词文件
             SmartisanDialogButton(

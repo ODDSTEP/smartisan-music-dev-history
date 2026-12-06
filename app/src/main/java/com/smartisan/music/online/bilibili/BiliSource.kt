@@ -336,6 +336,7 @@ class BiliSource(private val context: Context) : OnlineSource {
                     id = bvid,
                     title = unescape(item.optString("title")),
                     artist = item.optString("author"),
+                    artistId = item.optLong("mid").takeIf { it > 0 }?.toString() ?: "",
                     artworkUrl = item.optString("pic").takeIf { it.startsWith("http") },
                     durationMs = parseDuration(item.optString("duration")),
                     sourceId = sourceId,
@@ -432,10 +433,12 @@ class BiliSource(private val context: Context) : OnlineSource {
     private fun trackFromFavItem(m: JSONObject): OnlineTrack {
         val bvid = m.optString("bvid")
         val cid = m.optLong("cid").toString()
+        val owner = m.optJSONObject("owner")
         return OnlineTrack(
             id = if (cid != "0") "$bvid:$cid" else bvid,
             title = m.optString("title"),
-            artist = m.optJSONObject("owner")?.optString("name") ?: m.optString("author"),
+            artist = owner?.optString("name") ?: m.optString("author"),
+            artistId = owner?.optLong("mid")?.takeIf { it > 0 }?.toString() ?: "",
             artworkUrl = m.optString("cover").takeIf { it.startsWith("http") },
             durationMs = m.optInt("duration") * 1000L,
             sourceId = sourceId,
@@ -756,6 +759,36 @@ class BiliSource(private val context: Context) : OnlineSource {
             BiliIdConverter.csrfFromCookie(cookieHeader()),
         ) ?: return@withContext OnlineResult.Error("aid 或登录态无效，拒绝移动收藏")
         val r = postForm("/x/v3/fav/resource/move", fields)
+        if (r is OnlineResult.Error) OnlineResult.Error(r.reason) else OnlineResult.Success(Unit)
+    }
+
+    // ---- [V172] 点赞（喜欢） ----
+    override suspend fun likeState(track: OnlineTrack): OnlineResult<Boolean> = withContext(Dispatchers.IO) {
+        val bvid = parseId(track.id).first
+        if (bvid.isEmpty()) return@withContext OnlineResult.Error("无效视频 ID")
+        val resp = OnlineHttpClient.get(
+            "$API/x/web-interface/archive/relation?bvid=$bvid",
+            referer = REFERER, headers = listOf("Cookie: ${cookieHeader()}"),
+        )
+        val data = when (resp) {
+            is OnlineResult.Success -> when (val r = parseBiliBody(resp.data.body)) {
+                is OnlineResult.Success -> r.data
+                is OnlineResult.Error -> return@withContext OnlineResult.Error(r.reason)
+            }
+            is OnlineResult.Error -> return@withContext OnlineResult.Error(resp.reason)
+        }
+        OnlineResult.Success(data.optInt("is_liked", 0) == 1)
+    }
+
+    override suspend fun setLike(track: OnlineTrack, liked: Boolean): OnlineResult<Unit> = withContext(Dispatchers.IO) {
+        val aid = BiliIdConverter.bv2av(parseId(track.id).first)
+            ?: return@withContext OnlineResult.Error("无法解析视频 aid")
+        val csrf = BiliIdConverter.csrfFromCookie(cookieHeader())
+            ?: return@withContext OnlineResult.Error("请先登录 B站")
+        val r = postForm(
+            "/x/web-interface/archive/like",
+            mapOf("aid" to aid.toString(), "like" to if (liked) "1" else "0", "csrf" to csrf),
+        )
         if (r is OnlineResult.Error) OnlineResult.Error(r.reason) else OnlineResult.Success(Unit)
     }
 

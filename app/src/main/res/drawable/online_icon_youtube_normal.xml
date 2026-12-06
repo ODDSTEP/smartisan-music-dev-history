@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 在线平台图标·youtube·常态（底栏同款灰） · YouTube Music 官方播放：圆环 + 居中播放三角 -->
+<!-- [V172·按官方LOGO重绘] YouTube Music：实心圆角矩形 + 镂空三角；按底栏原生图标灰点基准重绘尺寸。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="36dp"
-    android:height="36dp"
-    android:viewportWidth="40"
-    android:viewportHeight="40">
-    <path android:fillColor="#D0D0D0" android:pathData="M16.5,12.5 L28,20 L16.5,27.5 Z" />
-    <path android:fillColor="@android:color/transparent" android:strokeColor="#D0D0D0" android:strokeWidth="2.6" android:pathData="M20,4 A16,16 0 1,1 20,36 A16,16 0 1,1 20,4 Z" />
+    android:width="36dp" android:height="36dp" android:viewportWidth="40" android:viewportHeight="40">
+    <path android:fillColor="#D0D0D0" android:fillType="evenOdd" android:pathData="M9,6 H31 A6.5,6.5 0 0 1 37.5,12.5 V27.5 A6.5,6.5 0 0 1 31,34 H9 A6.5,6.5 0 0 1 2.5,27.5 V12.5 A6.5,6.5 0 0 1 9,6 Z M15.5,12.5 L28,20 L15.5,27.5 Z" />
 </vector>

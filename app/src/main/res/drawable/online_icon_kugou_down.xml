@@ -1,14 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 在线平台图标·kugou·选中（底栏同款红） · 酷狗音乐官方耳机：头梁 + 双耳罩 + 中央音符 -->
+<!-- [V172·按官方LOGO重绘] 酷狗音乐：实心圆盘，中间挖空官方原形状的标准大写 K（从用户给的官方图提取，形状未改）。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="36dp"
-    android:height="36dp"
-    android:viewportWidth="40"
-    android:viewportHeight="40">
-    <path android:fillColor="#F4455D" android:pathData="M4,21 h5.5 v11 H4 z" />
-    <path android:fillColor="#F4455D" android:pathData="M30.5,21 H36 v11 h-5.5 z" />
-    <path android:fillColor="#F4455D" android:pathData="M18.6,14 h2.2 v10 h-2.2 z" />
-    <path android:fillColor="#F4455D" android:pathData="M13,26 A3.2,3.2 0 1,0 19.4,26 A3.2,3.2 0 1,0 13,26 Z" />
-    <path android:fillColor="@android:color/transparent" android:strokeColor="#F4455D" android:strokeWidth="2.4" android:pathData="M7,22 V18 A13,13 0 0 1 33,18 V22" />
-    <path android:fillColor="@android:color/transparent" android:strokeColor="#F4455D" android:strokeWidth="2.0" android:pathData="M20.8,14 Q26,14.5 27,18.5" />
+    android:width="36dp" android:height="36dp" android:viewportWidth="40" android:viewportHeight="40">
+    <path android:fillColor="#F4455D" android:fillType="evenOdd" android:pathData="M20,4 A16,16 0 1 1 20,36 A16,16 0 1 1 20,4 Z M14.4,12.2 L12.8,28.5 L15.8,28.5 L16.4,21.9 L16.8,21.5 L17.5,21.5 L23.2,28.5 L26.6,28.5 L20.5,21.1 L20.3,19.5 L27.6,12.2 L24.6,11.9 L17.9,18.5 L17.0,18.3 L17.5,12.2 Z" />
 </vector>

@@ -255,10 +255,9 @@ internal fun TrackInfoOverlay(
                     .orCached(cachedSpec?.bitrateBps ?: 0)
             Column(
                 Modifier.fillMaxWidth()
-                    // [V171·对齐标准] 用户指定「设置-均衡器-播放速度」弹窗为标准：
-                // 弹窗白底(revone_global_dialog_shape_background) + 输入框灰底(edit_text_bg)。
-                // 旧版用 menu_dialog_background（灰）+ search_field（白），恰好反了，输入框看不清。
-                .cardTextureMonet(R.drawable.revone_global_dialog_shape_background)
+                    // [V171·改对了] 这是「歌曲信息」面板：**没有文本框**，按用户要求保持原样（灰底、直角），
+                // 不得套用播放速度弹窗的白底圆角。上一版误改这里，导致右上/左上多出圆角。
+                .cardTextureMonet(R.drawable.menu_dialog_background)
                     .padding(horizontal = dimensionResource(R.dimen.menu_dialog_horizontal_distance))
                     .padding(top = 10.dp, bottom = 18.dp),
             ) {
@@ -736,7 +735,9 @@ private fun TrackInfoEditOverlay(
             Modifier
                 .fillMaxWidth()
                 .imePadding()
-                .cardTextureMonet(R.drawable.menu_dialog_background)
+                // [V171·改对了] 这里才是「编辑歌曲信息」弹层（歌曲/歌手/专辑三个文本框），
+                // 按用户指定的标准：弹窗白底 + 输入框灰底，与「设置-均衡器-播放速度」弹窗一致。
+                .cardTextureMonet(R.drawable.revone_global_dialog_shape_background)
                 .padding(horizontal = dimensionResource(R.dimen.menu_dialog_horizontal_distance))
                 .padding(top = 10.dp, bottom = 18.dp)
                 .verticalScroll(rememberScrollState()),

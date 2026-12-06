@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 在线平台图标·spotube·选中（底栏同款红） · Spotify 官方声波：圆环 + 三条弧形声波 -->
+<!-- [V172·图标统一] Spotube：实心圆盘 + 三条镂空声波弧
+     基准 = tabbar 播放列表图标：80px 图上四条横线各 6px（7.5%），实心块面。
+     本图 viewport 40，线宽 3.0 对齐该比例；能实心的形体一律实心，不再用细描边。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="36dp"
     android:height="36dp"
     android:viewportWidth="40"
     android:viewportHeight="40">
-    <path android:fillColor="@android:color/transparent" android:strokeColor="#F4455D" android:strokeWidth="2.6" android:pathData="M20,4 A16,16 0 1,1 20,36 A16,16 0 1,1 20,4 Z" />
-    <path android:fillColor="@android:color/transparent" android:strokeColor="#F4455D" android:strokeWidth="2.4" android:pathData="M10,14 Q20,10 30,13" />
-    <path android:fillColor="@android:color/transparent" android:strokeColor="#F4455D" android:strokeWidth="2.1" android:pathData="M11.5,20 Q20,17 28.5,19.5" />
-    <path android:fillColor="@android:color/transparent" android:strokeColor="#F4455D" android:strokeWidth="1.8" android:pathData="M13,26 Q20,23.5 27,25" />
+        <path
+            android:fillColor="#F4455D"
+            android:fillType="evenOdd"
+            android:pathData="M20,3 A17,17 0 1 1 20,37 A17,17 0 1 1 20,3 Z M28.62,8.97 A14,14 0 0 1 28.62,31.03 L27.02,28.98 A11.4,11.4 0 0 0 27.02,11.02 Z M26.56,12.72 A9.8,9.8 0 0 1 26.56,27.28 L24.82,25.35 A7.2,7.2 0 0 0 24.82,14.65 Z M24.29,16.4 A5.6,5.6 0 0 1 24.29,23.6 L22.3,21.93 A3,3 0 0 0 22.3,18.07 Z" />
+
 </vector>

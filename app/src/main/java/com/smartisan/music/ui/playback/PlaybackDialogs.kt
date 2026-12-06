@@ -51,6 +51,8 @@ internal data class PlaybackMoreActionCallbacks(
     val onOnlineChangeCollection: () -> Unit = {},
     val onOnlineCancelFavorite: () -> Unit = {},
     val onOnlineViewArtist: () -> Unit = {},
+    // [V172] 在线曲目「喜欢/取消喜欢」= 平台侧点赞/取消点赞（与本地「我喜欢」是两个概念）。
+    val onOnlineLikeToggle: () -> Unit = {},
 )
 
 @Composable
@@ -64,13 +66,14 @@ internal fun PlaybackMoreActionsOverlay(
     shareEnabled: Boolean,
     callbacks: PlaybackMoreActionCallbacks,
     onlineMode: Boolean = false,
+    onlineLiked: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     PlaybackBottomPanel(visible, callbacks.onDismissRequest, modifier) {
         SmartisanMenuTitleBar(stringResource(R.string.select_action), callbacks.onDismissRequest)
         val items =
             if (onlineMode) {
-                buildOnlineMoreActions(callbacks)
+                buildOnlineMoreActions(callbacks, onlineLiked)
             } else {
                 buildMoreActions(
                     favoriteEnabled,
@@ -252,9 +255,11 @@ private data class MoreActionItem(
     val onClick: () -> Unit,
 )
 
-/** [V152·大播放页在线专用菜单] 在线曲目用「加到下一首/更改收藏夹/取消收藏/查看UP主」替换本地的加歌单/喜欢/删除。 */
+/** [V172·大播放页在线专用菜单] 在线曲目 8 项（两行各 4）：
+ * 加到播放队列 / 更改收藏夹（星形）/ 取消收藏（金黄星）/ 查看UP主 + 喜欢（爱心）/ 播放定时 / 音频输出 / 歌词。 */
 private fun buildOnlineMoreActions(
     callbacks: PlaybackMoreActionCallbacks,
+    liked: Boolean,
 ): List<MoreActionItem> = listOf(
     MoreActionItem(
         labelRes = R.string.online_add_next,
@@ -264,20 +269,36 @@ private fun buildOnlineMoreActions(
     ),
     MoreActionItem(
         labelRes = R.string.online_change_collection,
-        iconRes = R.drawable.more_select_icon_favorite_add,
-        pressedIconRes = R.drawable.more_select_icon_favorite_add_down,
+        iconRes = R.drawable.menu_icon_star_gold,
+        pressedIconRes = R.drawable.menu_icon_star,
         onClick = callbacks.onOnlineChangeCollection,
     ),
     MoreActionItem(
         labelRes = R.string.online_cancel_favorite,
-        iconRes = R.drawable.more_select_icon_favorite_cancel,
-        pressedIconRes = R.drawable.more_select_icon_favorite_cancel_down,
+        iconRes = R.drawable.menu_icon_star,
+        pressedIconRes = R.drawable.menu_icon_star_gold,
         onClick = callbacks.onOnlineCancelFavorite,
     ),
     MoreActionItem(
         labelRes = R.string.online_view_uploader,
         iconRes = R.drawable.more_select_icon_artist,
         onClick = callbacks.onOnlineViewArtist,
+    ),
+    MoreActionItem(
+        labelRes = if (liked) R.string.cancel_love else R.string.love,
+        iconRes =
+            if (liked) R.drawable.more_select_icon_favorite_cancel
+            else R.drawable.more_select_icon_favorite_add,
+        pressedIconRes =
+            if (liked) R.drawable.more_select_icon_favorite_cancel_down
+            else R.drawable.more_select_icon_favorite_add_down,
+        selected = liked,
+        onClick = callbacks.onOnlineLikeToggle,
+    ),
+    MoreActionItem(
+        labelRes = R.string.sleep_timer,
+        iconRes = R.drawable.more_select_icon_timer,
+        onClick = callbacks.onSleepTimerClick,
     ),
     MoreActionItem(
         labelRes = R.string.audio_output,
@@ -330,13 +351,8 @@ private fun buildMoreActions(
             enabled = addToPlaylistEnabled,
             onClick = callbacks.onFavoriteToggle,
         ),
-        MoreActionItem(
-            labelRes = R.string.lyrics,
-            iconRes = R.drawable.more_select_icon_lyric,
-            selected = visualPage == PlaybackVisualPage.Lyrics,
-            onClick = callbacks.onLyricsToggle,
-        ),
-        // [V165] 歌词挂载/嵌入入口（本地曲目）
+        // [V172] 「歌词」按键已从选择操作菜单移除：显示/隐藏歌词统一改成点大播放页唱盘。
+        // 下方「设置歌词」保留，并在歌词设置弹窗内提示用户点唱盘切换歌词。
         MoreActionItem(
             labelRes = R.string.lyrics_manage,
             iconRes = R.drawable.more_select_icon_lyric,

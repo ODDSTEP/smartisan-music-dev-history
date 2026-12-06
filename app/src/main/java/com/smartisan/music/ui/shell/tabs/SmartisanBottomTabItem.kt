@@ -100,10 +100,14 @@ internal fun SmartisanBottomTabItem(
             contentDescription = null,
             colorFilter = if (whiteOnPress && pressed) ColorFilter.tint(androidx.compose.ui.graphics.Color.White) else null,
             modifier =
-                // [V171·恢复原大小] tabbar_*.png 在 drawable-xxhdpi 是 80px → 80/3 ≈ 26.7dp，
-                // 这是用户认可的原尺寸。V160 曾锁 standard_icon_size(36dp)，把图标放大 35%，
-                // 连带把 9sp 文字的位置也挤动。现改回 27dp，本地 PNG 与在线平台 vector 同用此值。
-                Modifier.size(dimensionResource(R.dimen.bottom_bar_icon_size))
+                // [V171·恢复原文件原样] 本地 tabbar_*.png 回到 V160 之前的写法：**不加任何 size 约束**，
+                // 由 Column 高度自然约束、按 intrinsic 原样绘制（不重采样 → 不糊）。
+                // 只有在线平台是 vector（无 intrinsic 尺寸），才单独给一个与本地图标视觉等大的 24dp。
+                if (overrideIconRes != null) {
+                    Modifier.size(dimensionResource(R.dimen.bottom_bar_icon_size))
+                } else {
+                    Modifier
+                }
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
