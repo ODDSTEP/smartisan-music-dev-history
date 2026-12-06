@@ -51,6 +51,7 @@ internal data class PlaybackMoreActionCallbacks(
     val onOnlineChangeCollection: () -> Unit = {},
     val onOnlineCancelFavorite: () -> Unit = {},
     val onOnlineViewArtist: () -> Unit = {},
+    val onOnlineDownload: () -> Unit = {},
     // [V172] 在线曲目「喜欢/取消喜欢」= 平台侧点赞/取消点赞（与本地「我喜欢」是两个概念）。
     val onOnlineLikeToggle: () -> Unit = {},
 )
@@ -283,6 +284,13 @@ private fun buildOnlineMoreActions(
         labelRes = R.string.online_view_uploader,
         iconRes = R.drawable.more_select_icon_artist,
         onClick = callbacks.onOnlineViewArtist,
+    ),
+    // [V173·下载入口] 大播放页在线曲目也可直接下载到本地库
+    MoreActionItem(
+        labelRes = R.string.download,
+        iconRes = R.drawable.menu_icon_download,
+        pressedIconRes = R.drawable.menu_icon_download_gold,
+        onClick = callbacks.onOnlineDownload,
     ),
     MoreActionItem(
         labelRes = if (liked) R.string.cancel_love else R.string.love,

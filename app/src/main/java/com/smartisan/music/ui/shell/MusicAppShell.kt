@@ -354,16 +354,12 @@ private fun MusicAppShellContent(
     // 只包含用户手动隐藏的歌曲；文件扫描排除项不属于「隐藏」，避免编辑模式里出现
     // 用户没有隐藏过、却又恢复不了的幽灵条目
     val allHiddenMediaIds = libraryExclusions.hiddenMediaIds
-    // 文件扫描开关变化后重取列表树，让「当作从未扫描到」立即对全部页面生效
-    var fileScanSettingsInitialized by remember { mutableStateOf(false) }
-    LaunchedEffect(fileScanSettings) {
-        if (!fileScanSettingsInitialized) {
-            fileScanSettingsInitialized = true
-            return@LaunchedEffect
-        }
-        libraryRefreshVersion += 1
-        runCatching { controller?.invalidateLibrary()?.await(context) }
-    }
+    // [V173·扫描开关首次卡顿根治] 三个开关只是「从已加载的库里过滤显示」，
+    // visibleLibraryItems 的 filterNot 已对所有页面实时生效，FolderPage 也各自 collectAsState 过滤。
+    // 旧实现在开关变化时 libraryRefreshVersion++（forceRefresh 强制重扫磁盘）+
+    // controller.invalidateLibrary().await()（重建整个 Media3 库树），首次冷索引卡秒级、
+    // 用久了缓存热才不卡——这两步对纯显示过滤完全多余，去掉即可，不触碰真正库变化时的重扫。
+    // （真·增删歌曲/改音源等仍在 541/580/595 行各自触发，不受影响。）
     val currentOnStartupReady by rememberUpdatedState(onStartupReady)
     LaunchedEffect(navigationStateRestored, library.loaded, controller) {
         if (!navigationStateRestored || !library.loaded || controller == null) {

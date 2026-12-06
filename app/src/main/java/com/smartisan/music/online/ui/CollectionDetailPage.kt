@@ -22,6 +22,7 @@ import com.smartisan.music.ui.components.SmartisanTitleBarAction
 import com.smartisan.music.ui.components.TrackActionItem
 import com.smartisan.music.ui.components.TrackActionsOverlay
 import com.smartisan.music.ui.songs.SmartisanSongRow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 /**
@@ -59,6 +60,10 @@ internal fun CollectionDetailPage(
     var infoTrack by remember { mutableStateOf<OnlineTrack?>(null) }
     // [V152·查看UP主] 非空时列表显示该UP主在本平台的搜索结果（不是收藏夹内容）
     var artistQuery by remember { mutableStateOf<String?>(null) }
+    // [V173·取消收藏二次确认] 点取消收藏先弹确认框，确认后才执行并记入撤销历史
+    var confirmUnfavorite by remember { mutableStateOf<OnlineTrack?>(null) }
+    // [V173·操作历史面板] 编辑收藏夹里点「操作记录」打开，逐条可撤销
+    var showHistory by remember { mutableStateOf(false) }
 
     // 加载/重载（换夹或改 keyword 都从第 0 页开始）；查看UP主时改走平台搜索
     LaunchedEffect(collection.id, keyword, artistQuery) {
@@ -147,16 +152,7 @@ internal fun CollectionDetailPage(
                     enabled = canManage && favoriteIds.isNotEmpty(),
                 ) {
                     menuTrack = null
-                    scope.launch {
-                        val del = favoriteIds.toList()
-                        onMessage(
-                            when (val r = source.setFavorite(t, emptyList(), del)) {
-                                is OnlineResult.Success -> "已取消收藏，正在刷新列表"
-                                is OnlineResult.Error -> "取消收藏失败：${r.reason}"
-                            }
-                        )
-                        tracks = tracks.filterNot { it.id == t.id }
-                    }
+                    confirmUnfavorite = t // [V173] 先二次确认，确认后在弹窗回调里执行+记历史
                 },
             )
             add(
@@ -203,32 +199,19 @@ internal fun CollectionDetailPage(
                     }
                 },
             )
-            if (t.artist.isNotBlank()) {
-                add(
-                    TrackActionItem(
-                        labelRes = R.string.online_view_uploader,
-                        iconRes = R.drawable.more_select_icon_artist,
-                    ) {
-                        menuTrack = null
-                        // [V172] 直接跳平台主页：有 mid 走 UP 主空间，否则按名字搜索
-                        val mid = t.artistId
-                        val uri =
-                            if (mid.isNotBlank()) {
-                                android.net.Uri.parse("https://space.bilibili.com/$mid")
-                            } else {
-                                android.net.Uri.parse(
-                                    "https://search.bilibili.com/upuser?keyword=" +
-                                        java.net.URLEncoder.encode(t.artist, "UTF-8")
-                                )
-                            }
-                        runCatching {
-                            context.startActivity(
-                                android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
-                            )
-                        }
-                    },
-                )
-            }
+            // [V173·缺键修复] 去掉 `if (artist.isNotBlank())` 门槛——B站收藏夹部分曲目 artist 为空，
+            // 导致"查看UP主"键消失、菜单少一项。改为始终显示，点击时按 mid/名字/兜底三级处理。
+            add(
+                TrackActionItem(
+                    labelRes = R.string.online_view_uploader,
+                    iconRes = R.drawable.more_select_icon_artist,
+                ) {
+                    menuTrack = null
+                    if (!com.smartisan.music.online.OnlineIntents.openUploader(context, t, source.sourceId)) {
+                        onMessage("无法打开 UP 主主页")
+                    }
+                },
+            )
             add(
                 TrackActionItem(
                     labelRes = R.string.add_to_playlist,
@@ -251,6 +234,31 @@ internal fun CollectionDetailPage(
                 ) {
                     menuTrack = null
                     shareOnlineTrack(context, t)
+                },
+            )
+            // [V173·下载入口] 在线曲目下载到本地音乐库（按品质设置选码率）
+            add(
+                TrackActionItem(
+                    labelRes = R.string.download,
+                    iconRes = R.drawable.menu_icon_download,
+                    pressedIconRes = R.drawable.menu_icon_download_gold,
+                ) {
+                    menuTrack = null
+                    scope.launch {
+                        onMessage(context.getString(R.string.download_started))
+                        val quality = com.smartisan.music.data.settings.DownloadQualityStore
+                            .globalFlow(context).firstOrNull()
+                            ?: com.smartisan.music.data.settings.DownloadQualityStore.HIGHEST
+                        val perPlatform = com.smartisan.music.data.settings.DownloadQualityStore
+                            .platformFlow(context, source.sourceId).firstOrNull()
+                        val q = perPlatform ?: quality
+                        when (val r = com.smartisan.music.online.OnlineDownloadManager.download(
+                            context, t, source, q,
+                        ) { pct -> /* 进度可后续接通知 */ }) {
+                            is OnlineResult.Success -> onMessage("已下载：${r.data}")
+                            is OnlineResult.Error -> onMessage("下载失败：${r.reason}")
+                        }
+                    }
                 },
             )
             add(
@@ -397,6 +405,51 @@ internal fun CollectionDetailPage(
     // [V172] 在线歌曲信息弹窗（标题/UP主/时长/BVID/来源，不再按本地歌曲/歌手拆分）
     infoTrack?.let { t ->
         OnlineTrackInfoSheet(track = t, sourceName = source.displayName, onDismiss = { infoTrack = null })
+    }
+    // [V173·取消收藏二次确认] 确认后执行取消收藏并记入撤销历史（含原收藏夹 id，供撤销加回）
+    confirmUnfavorite?.let { t ->
+        OnlineConfirmDialog(
+            title = "取消收藏",
+            message = "确定从「${collection.title}」取消收藏「${t.title}」？可在编辑收藏夹的操作记录里撤销。",
+            confirmLabel = "取消收藏",
+            onConfirm = {
+                scope.launch {
+                    val del = favoriteIds.toList()
+                    when (val r = source.setFavorite(t, emptyList(), del)) {
+                        is OnlineResult.Success -> {
+                            // 记历史：每个被取消的收藏夹都记一条，撤销时逐个加回
+                            del.forEach { fid ->
+                                com.smartisan.music.online.FavoriteHistoryStore.add(
+                                    context,
+                                    com.smartisan.music.online.FavoriteHistoryStore.Record(
+                                        id = System.currentTimeMillis() + fid.hashCode().toLong(),
+                                        type = com.smartisan.music.online.FavoriteHistoryStore.TYPE_UNFAVORITE,
+                                        sourceId = source.sourceId, timeMs = System.currentTimeMillis(),
+                                        collectionId = fid,
+                                        collectionTitle = if (fid == collection.id) collection.title else "收藏夹",
+                                        trackId = t.id, trackTitle = t.title,
+                                        oldTitle = "", oldIntro = "", oldPrivacy = 1,
+                                        oldCollectionId = "", oldCollectionTitle = "",
+                                        undone = false,
+                                    ),
+                                )
+                            }
+                            onMessage("已取消收藏，可在操作记录里撤销")
+                            tracks = tracks.filterNot { it.id == t.id }
+                        }
+                        is OnlineResult.Error -> onMessage("取消收藏失败：${r.reason}")
+                    }
+                }
+            },
+            onDismiss = { confirmUnfavorite = null },
+        )
+    }
+    // [V173·操作历史面板] 编辑收藏夹里点「操作记录」打开
+    if (showHistory) {
+        com.smartisan.music.online.ui.FavoriteHistorySheet(
+            onDismiss = { showHistory = false },
+            onNotice = { onMessage(it) },
+        )
     }
 }
 

@@ -94,6 +94,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 private data class PlaybackCoverPageState(
@@ -1559,40 +1560,40 @@ fun PlaybackScreen(
                 }
             },
             onOnlineViewArtist = {
-                // [V172] 直接跳 B站 UP 主主页：装了 B站 App 走 App scheme，否则打开网页。
+                // [V173·没反应根治] 统一走 OnlineIntents：App scheme→网页→搜索三级兜底 + toast 反馈，
+                // 不再静默 return。取不到 track 也明确告知，而不是点了毫无反应。
                 showMorePanel = false
-                val item = state.mediaItem ?: return@PlaybackMoreActionOverlays
-                val track =
-                    com.smartisan.music.online.OnlinePlaybackBridge.trackFromMediaItem(item)
-                        ?: return@PlaybackMoreActionOverlays
-                val mid = track.artistId
-                val upName = track.artist
-                val uri =
-                    if (mid.isNotBlank()) {
-                        android.net.Uri.parse("bilibili://space/$mid")
-                    } else if (upName.isNotBlank()) {
-                        android.net.Uri.parse(
-                            "https://search.bilibili.com/upuser?keyword=" +
-                                java.net.URLEncoder.encode(upName, "UTF-8")
-                        )
-                    } else {
-                        null
-                    } ?: return@PlaybackMoreActionOverlays
-                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
-                runCatching { context.startActivity(intent) }
-                    .onFailure {
-                        // App scheme 打不开时回退网页（UP 主主页）
-                        if (mid.isNotBlank()) {
-                            runCatching {
-                                context.startActivity(
-                                    android.content.Intent(
-                                        android.content.Intent.ACTION_VIEW,
-                                        android.net.Uri.parse("https://space.bilibili.com/$mid"),
-                                    )
-                                )
+                val item = state.mediaItem
+                val track = item?.let { com.smartisan.music.online.OnlinePlaybackBridge.trackFromMediaItem(it) }
+                if (track == null) {
+                    context.toastText(context.getString(R.string.online_view_uploader_unavailable))
+                } else {
+                    com.smartisan.music.online.OnlineIntents.openUploader(context, track)
+                }
+            },
+            // [V173·下载入口] 大播放页在线曲目下载
+            onOnlineDownload = {
+                showMorePanel = false
+                val item = state.mediaItem
+                val track = item?.let { com.smartisan.music.online.OnlinePlaybackBridge.trackFromMediaItem(it) }
+                if (track == null) {
+                    context.toastText("无法获取曲目信息")
+                } else {
+                    scope.launch {
+                        val source = com.smartisan.music.online.SourceRegistry.get(track.sourceId)
+                        if (source == null) {
+                            context.toastText("平台未加载")
+                        } else {
+                            val global = com.smartisan.music.data.settings.DownloadQualityStore.globalFlow(context).firstOrNull()
+                                ?: com.smartisan.music.data.settings.DownloadQualityStore.HIGHEST
+                            val per = com.smartisan.music.data.settings.DownloadQualityStore.platformFlow(context, track.sourceId).firstOrNull()
+                            when (val r = com.smartisan.music.online.OnlineDownloadManager.download(context, track, source, per ?: global)) {
+                                is com.smartisan.music.online.OnlineResult.Success -> context.toastText("已下载：${r.data}")
+                                is com.smartisan.music.online.OnlineResult.Error -> context.toastText("下载失败：${r.reason}")
                             }
                         }
                     }
+                }
             },
             onOnlineLikeToggle = {
                 showMorePanel = false

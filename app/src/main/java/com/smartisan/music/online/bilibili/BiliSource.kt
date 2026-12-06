@@ -372,6 +372,7 @@ class BiliSource(private val context: Context) : OnlineSource {
                         artworkUrl = f.optString("cover").takeIf { it.startsWith("http") },
                         trackCount = f.optInt("media_count"),
                         sourceId = sourceId,
+                        privacy = f.optInt("privacy", 1), // [V173] 撤销编辑收藏夹需恢复原可见范围
                     )
                 }
             }
@@ -446,7 +447,7 @@ class BiliSource(private val context: Context) : OnlineSource {
     }
 
     // ---- 播放直链（DASH 音频，FLAC 优先） ----
-    override suspend fun stream(track: OnlineTrack): OnlineResult<OnlineTrack> = withContext(Dispatchers.IO) {
+    override suspend fun stream(track: OnlineTrack, quality: Int): OnlineResult<OnlineTrack> = withContext(Dispatchers.IO) {
         val (bvid, idCid) = parseId(track.id)
         if (bvid.isEmpty()) return@withContext OnlineResult.Error("无效视频 ID")
         // [V160·-400根治] playurl 强制需要 cid。收藏夹列表接口 /x/v3/fav/resource/list 返回的
@@ -454,23 +455,10 @@ class BiliSource(private val context: Context) : OnlineSource {
         // 不带 cid → B站直接回 {"code":-400,"message":"请求错误"}，全部曲目被跳过（真机日志铁证
         // 18 首全 -400/成功 0，尽管已装 v1.4.51 的 WBI+buvid+Referer 三修）。
         // lazer/PiliPlus 的取流都先按 bvid 调 view 拿真实 cid 再 playurl，这里对齐。
-        val cid: String = if (idCid.isNotEmpty() && idCid != "0") {
-            idCid
-        } else {
-            val view = when (val r = plainGet("/x/web-interface/view", "bvid=$bvid")) {
-                is OnlineResult.Success -> r.data
-                is OnlineResult.Error -> {
-                    AppLog.w(TAG, "取 cid 失败 bvid=$bvid reason=${r.reason}")
-                    return@withContext OnlineResult.Error(r.reason)
-                }
-            }
-            val c = view.optLong("cid").toString()
-            if (c == "0" || c.isEmpty()) {
-                AppLog.w(TAG, "view 无有效 cid bvid=$bvid")
-                return@withContext OnlineResult.Error("无法获取视频 cid（$bvid）")
-            }
-            AppLog.i(TAG, "view 补 cid 成功 bvid=$bvid")
-            c
+        // [V173] 抽成公共方法，历史/心跳上报同样需要 cid（/x/v2/history/report 必传）。
+        val cid = when (val r = resolveCid(bvid, idCid)) {
+            is OnlineResult.Success -> r.data
+            is OnlineResult.Error -> return@withContext OnlineResult.Error(r.reason)
         }
         // [V157·412根治] playurl 改走 WBI 签名（signedGet 内含访客指纹+失效重试），
         // 旧代码用裸 GET 无 w_rid/wts + 无 buvid → B站 WAF 直接 HTTP 412，收藏夹曲目全被跳过。
@@ -499,9 +487,9 @@ class BiliSource(private val context: Context) : OnlineSource {
                 if (normalized !in backups) backups.add(normalized)
             }
         }
-        // FLAC 无损优先
+        // [V173·下载品质] quality=0(最高可用) 走 FLAC 无损 + 最高码率；其余档跳过 FLAC 按需降码率。
         val flac = dash?.optJSONObject("flac")?.optJSONObject("audio")
-        if (flac != null) {
+        if (quality == 0 && flac != null) {
             url = flac.optString("baseUrl", flac.optString("base_url"))
             mime = "audio/flac"
             collectBackups(flac)
@@ -509,13 +497,21 @@ class BiliSource(private val context: Context) : OnlineSource {
         if (url.isEmpty()) {
             val audios = dash?.optJSONArray("audio")
             if (audios != null && audios.length() > 0) {
-                // 选码率最高的（dash.audio 通常按码率升序）
+                // 目标码率：高=最高(不限)、中=132K 档、省空间=64K 档；按 id 优先，找不到再退回最高。
+                val targetId =
+                    when (quality) {
+                        2 -> 30232 // 132K
+                        3 -> 30216 // 64K
+                        else -> null // 最高/高：取码率最高
+                    }
                 var best: JSONObject? = null
                 var bestBitrate = -1
                 for (i in 0 until audios.length()) {
                     val a = audios.optJSONObject(i) ?: continue
                     val br = a.optInt("bandwidth", 0)
-                    if (br > bestBitrate) { bestBitrate = br; best = a }
+                    val id = a.optInt("id")
+                    if (targetId != null && id == targetId) { best = a; break }
+                    if (targetId == null && br > bestBitrate) { bestBitrate = br; best = a }
                 }
                 best?.let {
                     url = it.optString("baseUrl", it.optString("base_url"))
@@ -857,25 +853,71 @@ class BiliSource(private val context: Context) : OnlineSource {
 
     // ---- 播放历史（PiliPlus: historyReport + heartbeat） ----
 
-    /** 播放开始：POST /x/v2/history/report {aid, type=2, csrf}。 */
+    /**
+     * [V173] 解析视频 cid：track.id 里带 ":cid" 直接用，否则调 /x/web-interface/view 补。
+     * stream / reportHistory / reportProgress 共用，保证三者 cid 口径一致。
+     */
+    private suspend fun resolveCid(bvid: String, idCid: String): OnlineResult<String> {
+        if (idCid.isNotEmpty() && idCid != "0") return OnlineResult.Success(idCid)
+        val view = when (val r = plainGet("/x/web-interface/view", "bvid=$bvid")) {
+            is OnlineResult.Success -> r.data
+            is OnlineResult.Error -> {
+                AppLog.w(TAG, "取 cid 失败 bvid=$bvid reason=${r.reason}")
+                return OnlineResult.Error(r.reason)
+            }
+        }
+        val c = view.optLong("cid").toString()
+        if (c == "0" || c.isEmpty()) {
+            AppLog.w(TAG, "view 无有效 cid bvid=$bvid")
+            return OnlineResult.Error("无法获取视频 cid（$bvid）")
+        }
+        AppLog.i(TAG, "view 补 cid 成功 bvid=$bvid")
+        return OnlineResult.Success(c)
+    }
+
+    /**
+     * 播放开始：POST /x/v2/history/report {aid, cid, progress, platform, csrf}。
+     * [V173·历史不出现根治] 旧实现漏传 cid + 用了不存在的 type=2 → 服务端 -400；
+     * 且吞掉 postForm 返回值照打"已提交"，日志假成功。现在必传 cid 并据返回值记日志。
+     */
     override suspend fun reportHistory(track: OnlineTrack): OnlineResult<Unit> = withContext(Dispatchers.IO) {
-        val fields = BiliIdConverter.historyReportFields(
-            parseId(track.id).first, BiliIdConverter.csrfFromCookie(cookieHeader()),
-        ) ?: return@withContext OnlineResult.Success(Unit) // 未登录/无 csrf 静默跳过，不打断播放
-        postForm("/x/v2/history/report", fields)
-        AppLog.i(TAG, "历史上报 aid=${fields["aid"]} 已提交")
-        OnlineResult.Success(Unit) // 上报失败不影响播放
+        val (bvid, idCid) = parseId(track.id)
+        val csrf = BiliIdConverter.csrfFromCookie(cookieHeader())
+        if (csrf.isEmpty()) return@withContext OnlineResult.Success(Unit) // 未登录静默跳过
+        val cid = when (val r = resolveCid(bvid, idCid)) {
+            is OnlineResult.Success -> r.data
+            is OnlineResult.Error -> return@withContext OnlineResult.Success(Unit) // 补 cid 失败不打断播放
+        }
+        val fields = BiliIdConverter.historyReportFields(bvid, cid, csrf)
+            ?: return@withContext OnlineResult.Success(Unit)
+        return@withContext when (val r = postForm("/x/v2/history/report", fields)) {
+            is OnlineResult.Success -> {
+                AppLog.i(TAG, "历史上报成功 aid=${fields["aid"]} cid=$cid bvid=$bvid")
+                OnlineResult.Success(Unit)
+            }
+            is OnlineResult.Error -> {
+                AppLog.w(TAG, "历史上报失败 bvid=$bvid reason=${r.reason}")
+                OnlineResult.Error(r.reason)
+            }
+        }
     }
 
     /** 进度心跳：POST /x/click-interface/web/heartbeat {bvid,cid,played_time,type=3,csrf}。 */
     override suspend fun reportProgress(track: OnlineTrack, playedSeconds: Int): OnlineResult<Unit> =
         withContext(Dispatchers.IO) {
             val (bvid, cidStr) = parseId(track.id)
+            val cid = when (val r = resolveCid(bvid, cidStr)) {
+                is OnlineResult.Success -> r.data
+                is OnlineResult.Error -> return@withContext OnlineResult.Success(Unit)
+            }
             val fields = BiliIdConverter.heartbeatFields(
-                bvid, cidStr, playedSeconds, BiliIdConverter.csrfFromCookie(cookieHeader()),
+                bvid, cid, playedSeconds, BiliIdConverter.csrfFromCookie(cookieHeader()),
             ) ?: return@withContext OnlineResult.Success(Unit)
-            postForm("/x/click-interface/web/heartbeat", fields)
-            OnlineResult.Success(Unit) // 心跳失败静默
+            when (val r = postForm("/x/click-interface/web/heartbeat", fields)) {
+                is OnlineResult.Error -> AppLog.w(TAG, "心跳上报失败 bvid=$bvid reason=${r.reason}")
+                else -> Unit
+            }
+            OnlineResult.Success(Unit) // 心跳失败静默，不影响播放
         }
 
     // ---- 工具 ----

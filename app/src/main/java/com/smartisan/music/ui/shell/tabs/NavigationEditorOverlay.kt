@@ -136,18 +136,24 @@ internal fun NavigationEditorOverlay(
                                                 dockPointer = (dockBounds[dock.sourceId]?.topLeft ?: Offset.Zero) + change.position
                                             },
                                             onDragEnd = {
-                                                // 落到哪个在线平台项上就与它交换顺序（真正可调位置，非移队尾）。
+                                                // [V173] 落到未固定项上=把自己拖出底栏（移出）；
+                                                // 落到已固定项上=交换顺序（真正可调位置，非移队尾）。
                                                 dockBounds.entries
                                                     .firstOrNull { it.key != dock.sourceId && it.value.contains(dockPointer) }
                                                     ?.key
                                                     ?.let { targetId ->
-                                                        val reordered = draftDockedSourceIds.toMutableList()
-                                                        val a = reordered.indexOf(dock.sourceId)
-                                                        val b = reordered.indexOf(targetId)
-                                                        if (a >= 0 && b >= 0) {
-                                                            reordered[a] = targetId
-                                                            reordered[b] = dock.sourceId
-                                                            onDockReorder(reordered.toList())
+                                                        val targetIsDocked = targetId in draftDockedSourceIds
+                                                        if (!targetIsDocked) {
+                                                            onDockToggle(dock.sourceId, false) // 拖出底栏
+                                                        } else {
+                                                            val reordered = draftDockedSourceIds.toMutableList()
+                                                            val a = reordered.indexOf(dock.sourceId)
+                                                            val b = reordered.indexOf(targetId)
+                                                            if (a >= 0 && b >= 0) {
+                                                                reordered[a] = targetId
+                                                                reordered[b] = dock.sourceId
+                                                                onDockReorder(reordered.toList())
+                                                            }
                                                         }
                                                     }
                                                 dockDraggingId = null
@@ -167,9 +173,45 @@ internal fun NavigationEditorOverlay(
                                 )
                             }
                         }
-                        // 未固定的平台：点一下加入底栏（同样图标+名称样式）。
+                        // 未固定的平台：点击加入底栏，长按拖拽到已固定项=加入底栏并插到该位置，
+                        // 与原生「更多区项拖到底栏区」交互一致（V173：不再是只能点击）。
                         undockedDocks.forEach { dock ->
-                            Box(Modifier.weight(1f).height(64.dp), contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier.weight(1f)
+                                    .height(64.dp)
+                                    .onGloballyPositioned { dockBounds[dock.sourceId] = it.boundsInRoot() }
+                                    .graphicsLayer { alpha = if (dockDraggingId == dock.sourceId) 0.35f else 1f }
+                                    .pointerInput(dock.sourceId) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = { dockDraggingId = dock.sourceId },
+                                            onDrag = { change, _ ->
+                                                change.consume()
+                                                dockPointer = (dockBounds[dock.sourceId]?.topLeft ?: Offset.Zero) + change.position
+                                            },
+                                            onDragEnd = {
+                                                // 拖到已固定项上=加入底栏：先 toggle 加入，再把它换到目标位置。
+                                                dockBounds.entries
+                                                    .firstOrNull { it.key != dock.sourceId && it.value.contains(dockPointer) }
+                                                    ?.key
+                                                    ?.let { targetId ->
+                                                        onDockToggle(dock.sourceId, true)
+                                                        // 目标若在底栏，调整顺序使新加入项紧邻目标位置
+                                                        val current = draftDockedSourceIds.toMutableList()
+                                                        if (targetId in current && dock.sourceId in current) {
+                                                            val from = current.indexOf(dock.sourceId)
+                                                            val to = current.indexOf(targetId)
+                                                            current.removeAt(from)
+                                                            current.add(to.coerceAtMost(current.size), dock.sourceId)
+                                                            onDockReorder(current.toList())
+                                                        }
+                                                    }
+                                                dockDraggingId = null
+                                            },
+                                            onDragCancel = { dockDraggingId = null },
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 SmartisanBottomTabItem(
                                     destination = MusicDestination.More,
                                     selected = false,

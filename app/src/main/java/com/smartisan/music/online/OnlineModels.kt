@@ -42,6 +42,8 @@ data class OnlineCollection(
     val sourceId: String,
     /** 是否为"我喜欢的/默认收藏夹"这类规范集合，UI 可优先但用户能选其它。 */
     val isFavorite: Boolean = false,
+    /** [V173] 可见范围：1=公开 0=私密（B站 privacy 口径）。用于编辑收藏夹撤销恢复原值。 */
+    val privacy: Int = 1,
 )
 
 /**

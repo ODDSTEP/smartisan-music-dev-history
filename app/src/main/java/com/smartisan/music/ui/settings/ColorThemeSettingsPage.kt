@@ -613,11 +613,10 @@ private fun PlaybackSeamCurvePicker(
             val interaction = remember { MutableInteractionSource() }
             val pressed by interaction.collectSmartisanPressedAsState()
             val focused by interaction.collectIsFocusedAsState()
-            val isLast = index == styles.lastIndex
+            // [V173·样式列表底部不分裂] 样式列表与下方「播放栏按钮莫奈化」同属一张卡片，
+            // 末项不再用 bottom 下圆角收口，统一用 mid 直角落，与下方内容连成一片。
             val (bgRes, shadowRes) =
-                if (isLast)
-                    R.drawable.group_list_item_bg_bottom to R.drawable.list_content_item_bottom_shadow
-                else R.drawable.group_list_item_bg_mid to R.drawable.list_content_item_middle_shadow
+                R.drawable.group_list_item_bg_mid to R.drawable.list_content_item_middle_shadow
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

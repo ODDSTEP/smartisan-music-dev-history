@@ -51,7 +51,11 @@ interface OnlineSource {
     suspend fun favorites(page: Int = 0): OnlineResult<PageResult<OnlineTrack>>
 
     /** 现取播放直链（带时效签名/Referer），每次播放前调用。 */
-    suspend fun stream(track: OnlineTrack): OnlineResult<OnlineTrack>
+    /**
+     * 取可播流。quality 为下载品质档（0=最高可用 1=高 2=中 3=省空间，见 DownloadQualityStore）；
+     * 播放调用不传（默认 0=最高），下载按用户设置传入以选择合适码率。各平台实现可忽略该参数。
+     */
+    suspend fun stream(track: OnlineTrack, quality: Int = 0): OnlineResult<OnlineTrack>
 
     suspend fun lyrics(track: OnlineTrack): OnlineResult<List<String>>
 

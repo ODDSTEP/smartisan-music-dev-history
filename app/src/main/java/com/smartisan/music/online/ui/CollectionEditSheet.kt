@@ -33,6 +33,7 @@ import com.smartisan.music.R
 import com.smartisan.music.online.OnlineCollection
 import com.smartisan.music.online.OnlineResult
 import com.smartisan.music.online.OnlineSource
+import com.smartisan.music.ui.components.SmartisanDialogButton
 import com.smartisan.music.ui.components.SmartisanMenuTitleBar
 import com.smartisan.music.ui.components.SmartisanModal
 import com.smartisan.music.ui.components.collectSmartisanPressedAsState
@@ -57,11 +58,13 @@ internal fun CollectionEditSheet(
     onDone: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current // [V173] 撤销历史落盘
     var title by remember { mutableStateOf(collection.title) }
     var intro by remember { mutableStateOf(collection.description) }
-    var privacy by remember { mutableStateOf(1) } // 1=公开 0=私密（PiliPlus 口径）
+    var privacy by remember { mutableStateOf(collection.privacy) } // [V173] 用原值初始化，撤销才有正确旧值
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) } // [V173] 操作记录面板
 
     SmartisanModal(onDismiss = onDismiss, modifier = Modifier.fillMaxWidth(), bottom = true) {
         SmartisanMenuTitleBar(
@@ -76,7 +79,22 @@ internal fun CollectionEditSheet(
                     busy = false
                     when (r) {
                         is OnlineResult.Success -> {
-                            onDone("已保存收藏夹信息")
+                            // [V173] 记历史：保存编辑前的旧值，供「操作记录」一键撤销
+                            com.smartisan.music.online.FavoriteHistoryStore.add(
+                                context,
+                                com.smartisan.music.online.FavoriteHistoryStore.Record(
+                                    id = System.currentTimeMillis(),
+                                    type = com.smartisan.music.online.FavoriteHistoryStore.TYPE_UPDATE_COLLECTION,
+                                    sourceId = source.sourceId, timeMs = System.currentTimeMillis(),
+                                    collectionId = collection.id, collectionTitle = collection.title,
+                                    trackId = "", trackTitle = "",
+                                    oldTitle = collection.title, oldIntro = collection.description,
+                                    oldPrivacy = collection.privacy,
+                                    oldCollectionId = "", oldCollectionTitle = "",
+                                    undone = false,
+                                ),
+                            )
+                            onDone("已保存收藏夹信息（可在操作记录里撤销）")
                             onDismiss()
                         }
                         is OnlineResult.Error -> message = "保存失败：${r.reason}"
@@ -113,7 +131,21 @@ internal fun CollectionEditSheet(
                     style = TextStyle(color = colorResource(R.color.setting_item_summary_text_color), fontSize = 13.sp),
                 )
             }
+            // [V173] 操作记录入口：查看改名/公开私密/取消收藏/更改收藏夹历史，逐条撤销
+            Spacer(Modifier.height(12.dp))
+            SmartisanDialogButton(
+                "操作记录与撤销",
+                { showHistory = true },
+                Modifier.fillMaxWidth().height(40.dp),
+                backgroundRes = R.drawable.revone_dialog_button_left_bg_selector,
+            )
         }
+    }
+    if (showHistory) {
+        FavoriteHistorySheet(
+            onDismiss = { showHistory = false },
+            onNotice = { msg -> onDone(msg) },
+        )
     }
 }
 

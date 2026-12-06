@@ -909,6 +909,8 @@ internal fun SettingsRootPage(
         // [1.4.47·账号集中管理] 在线音乐账号（登录/退出）从平台页移入设置页统一区。
         SettingsSection(R.string.online_music) {
             com.smartisan.music.online.ui.OnlineAccountsSection()
+            // [V173] 下载品质：全局默认 + 每平台覆盖
+            com.smartisan.music.online.ui.DownloadQualitySection()
         }
         // [1.4.47·插件管理] 已装插件的启用/停用/卸载：默认开可关，用户只用原生源时可全关。
         SettingsSection(R.string.online_plugin_manage) {

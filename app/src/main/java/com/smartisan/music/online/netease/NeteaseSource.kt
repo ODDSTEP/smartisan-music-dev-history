@@ -293,7 +293,7 @@ class NeteaseSource(private val context: Context) : OnlineSource {
     }
 
     // ---- 播放直链（EAPI /api/song/enhance/player/url/v1） ----
-    override suspend fun stream(track: OnlineTrack): OnlineResult<OnlineTrack> = withContext(Dispatchers.IO) {
+    override suspend fun stream(track: OnlineTrack, quality: Int): OnlineResult<OnlineTrack> = withContext(Dispatchers.IO) {
         val payload = JSONObject().apply {
             put("ids", JSONArray().put(track.id))
             put("level", "exhigh") // 极高音质，实际取决于账号权益

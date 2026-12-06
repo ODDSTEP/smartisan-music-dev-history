@@ -38,6 +38,7 @@ internal fun PlaybackMoreActionOverlays(
     onOnlineChangeCollection: () -> Unit = {},
     onOnlineCancelFavorite: () -> Unit = {},
     onOnlineViewArtist: () -> Unit = {},
+    onOnlineDownload: () -> Unit = {},
     onOnlineLikeToggle: () -> Unit = {},
 ) {
     PlaybackMoreActionsOverlay(
@@ -66,6 +67,7 @@ internal fun PlaybackMoreActionOverlays(
                 onOnlineChangeCollection = onOnlineChangeCollection,
                 onOnlineCancelFavorite = onOnlineCancelFavorite,
                 onOnlineViewArtist = onOnlineViewArtist,
+                onOnlineDownload = onOnlineDownload,
                 onOnlineLikeToggle = onOnlineLikeToggle,
             ),
         modifier = Modifier.fillMaxSize().zIndex(8f),

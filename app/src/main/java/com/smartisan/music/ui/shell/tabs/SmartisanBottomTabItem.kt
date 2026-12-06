@@ -98,7 +98,17 @@ internal fun SmartisanBottomTabItem(
                 checked = selected,
             ),
             contentDescription = null,
-            colorFilter = if (whiteOnPress && pressed) ColorFilter.tint(androidx.compose.ui.graphics.Color.White) else null,
+            colorFilter =
+                // [V173·在线平台按下态跟随主题] 在线平台图标是单色 vector selector（_down 写死 #F4455D），
+                // 非默认主题下不会像原生 tabbar_*_selector 那样被 RED_ONLY 染色。这里在选中/按下时
+                // 用主题色覆盖，与原生底栏选中态同色；默认彩色主题（palette=null）保持原样零改动。
+                if (overrideIconRes != null && palette != null && (selected || pressed)) {
+                    ColorFilter.tint(palette.onPrimaryContainer)
+                } else if (whiteOnPress && pressed) {
+                    ColorFilter.tint(androidx.compose.ui.graphics.Color.White)
+                } else {
+                    null
+                },
             modifier =
                 // [V171·恢复原文件原样] 本地 tabbar_*.png 回到 V160 之前的写法：**不加任何 size 约束**，
                 // 由 Column 高度自然约束、按 intrinsic 原样绘制（不重采样 → 不糊）。

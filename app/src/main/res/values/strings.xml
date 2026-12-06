@@ -500,6 +500,10 @@
     <string name="online_change_collection">更改收藏夹</string>
     <string name="online_cancel_favorite">取消收藏</string>
     <string name="online_view_uploader">查看UP主</string>
+    <string name="download">下载</string>
+    <string name="download_quality">下载品质</string>
+    <string name="download_started">开始下载</string>
+    <string name="online_view_uploader_unavailable">无法获取UP主信息</string>
     <string name="online_search_in_collection">搜索本收藏夹</string>
 
     <string name="log_record_enabled">记录运行日志</string>

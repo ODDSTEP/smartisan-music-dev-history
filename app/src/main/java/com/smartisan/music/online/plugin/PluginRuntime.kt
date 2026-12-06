@@ -28,31 +28,41 @@ class PluginRuntime(
     private var pluginTable: LuaValue = LuaValue.NIL
     private val hostApi = PluginHostApi(context, manifest)
 
-    /** 初始化：加载 main 脚本。require 路径指向插件目录。 */
+    /** 初始化：加载 main 脚本。require 通过内存 loader 解析（Lua 5.3→5.2 转写不落盘）。 */
     suspend fun load(): OnlineResult<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val g = hostApi.createGlobals()
-            // 注入 require 搜索路径：插件根目录 + ?.lua / ?/init.lua
-            val packageTable = g.get("package").checktable()
-            val oldPath = packageTable.get("path").optjstring("")
-            packageTable.set("path", "${pluginDir.absolutePath}/?.lua;${pluginDir.absolutePath}/?/init.lua;$oldPath")
-            // Lua 5.3→5.2 位运算转写：把插件目录所有 .lua 就地转写（bit32），
-            // 让酷狗 krc.lua / YouTube cookie.lua 的 `<< >> & | ~` 能在 luaj-jse 3.0.1 跑。
-            // 用"就地写回"而非重写 loader，保留 luaj 默认 require 机制（最稳）。
+            // [V173·Lazer 全部加载失败根治] 旧实现把 Lua53Compat 转写结果**就地写回插件目录**，
+            // 但真机已安装插件目录往往只读（runCatching 静默吞掉写失败）→ 转写没生效 →
+            // Lua 5.3 的 `<< & ~` 语法在 luaj-jse 3.0.1（Lua 5.2）加载报 Bit32Lib/LuaError，
+            // 5 个插件全挂、无入口。改为：预读全部 .lua 到内存、转写后由自定义 loader 提供，
+            // 完全不写磁盘，require 也能拿到转写后的源码。
+            val sources = mutableMapOf<String, String>() // require 名（kgm.crypto）→ 转写后源码
             pluginDir.walkTopDown().filter { it.isFile && it.extension == "lua" }.forEach { f ->
-                runCatching {
-                    val src = f.readText(Charsets.UTF_8)
-                    val translated = Lua53Compat.translate(src)
-                    if (translated != src) f.writeText(translated, Charsets.UTF_8)
-                }
+                val rel = f.relativeTo(pluginDir).path.replace(File.separatorChar, '/').removeSuffix(".lua")
+                val moduleName = rel.replace('/', '.')
+                sources[moduleName] = Lua53Compat.translate(f.readText(Charsets.UTF_8))
+            }
+            // 通过 package.preload 提供内存模块（luaj 3.0.1 的 standardGlobals 没有 package.loaders，
+            // 实测 package.loaders=nil；preload 是 table 且优先于 path 磁盘查找）。
+            val packageTable = g.get("package").checktable()
+            val preload = packageTable.get("preload").checktable()
+            sources.forEach { (moduleName, src) ->
+                preload.set(moduleName, object : VarArgFunction() {
+                    override fun invoke(args: Varargs): Varargs = g.load(src, "@$moduleName").call()
+                })
             }
             val entry = File(pluginDir, manifest.entry)
             if (!entry.exists()) return@withContext OnlineResult.Error("插件入口不存在: ${manifest.entry}")
-            // Lazer 插件是 `return {call=...}`，返回值即插件表；兼容旧的全局 call 写法。
-            pluginTable = g.loadfile(entry.absolutePath).call()
+            // 入口也走内存转写源码，不再 loadfile 磁盘原文件。
+            val entryName = manifest.entry.removeSuffix(".lua").replace(File.separatorChar, '/').replace('/', '.')
+            val entrySrc = sources[entryName]
+                ?: return@withContext OnlineResult.Error("插件入口源码缺失: ${manifest.entry}")
+            pluginTable = g.load(entrySrc, "@${manifest.entry}").call()
             globals = g
             val hasCall = (pluginTable.istable() && !pluginTable.get("call").isnil()) || !g.get("call").isnil()
             if (!hasCall) return@withContext OnlineResult.Error("插件未导出 call")
+            AppLog.i("PluginRuntime", "插件加载成功（内存转写）: ${manifest.id} 模块数=${sources.size}")
             OnlineResult.Success(Unit)
         }.getOrElse { e ->
             AppLog.w("PluginRuntime", "加载插件 ${manifest.id} 失败: ${e.message}")
