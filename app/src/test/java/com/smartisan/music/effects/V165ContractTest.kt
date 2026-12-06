@@ -119,22 +119,8 @@ class V165ContractTest {
         }
     }
 
-    // ---------- 反思补账落地（2026-12-05 合并后：真相源=自带理解记忆主文档）----------
-    @Test
-    fun `理解记忆与反思铁律须落地`() {
-        // 合并去重后，B站四轮复盘等正文归位到自带理解记忆主文档（唯一真相源），
-        // 外部反思文档降级为指针——断言真相源，防止"另起炉灶"复发。
-        val mainDoc = File("../../锤子音乐-资料中心/③给开发者看-理解记忆/锤子音乐-理解记忆（错题集+流水线+复盘主线）.md")
-        assertTrue("须有自带理解记忆主文档", mainDoc.exists())
-        val content = mainDoc.readText()
-        assertTrue("主文档须复盘 B站连改四轮（第30节）", content.contains("V160"))
-        assertTrue("主文档须认账记忆库欠账", content.contains("记忆库"))
-        assertTrue("维护弯路须按格式重排进错题集 §3-H", content.contains("§3-H"))
-        val pointer = File("../docs/理解记忆-积压问题与反复改错反思（2026-12-05）.md")
-        assertTrue("旧反思文档须降为指针", pointer.readText().contains("指针"))
-        val agents = File("../AGENTS.md").readText()
-        assertTrue("AGENTS 须补平台侧能力先查工具铁律", agents.contains("先查工具能力"))
-        assertTrue("AGENTS 须补同模块抱怨≥3次复盘地基", agents.contains("抱怨≥3次"))
-        assertTrue("AGENTS 须补版本文档随出包更新", agents.contains("版本文档随出包更新"))
-    }
+    // ---------- 文档守门已迁出单测 ----------
+    // [V172·公开/内部文档分界] 原先这里断言「理解记忆主文档/指针/AGENTS 存在且含某段文字」，
+    // 把内部文档路径写死进单测。按用户 2026-12-06 定规，内部文档只在本地资料中心、不进公开仓库，
+    // CI/他人克隆时这些文件本就不存在。文档规则改由 AGENTS.md 护栏⑧ 约束，单测只测代码行为。
 }

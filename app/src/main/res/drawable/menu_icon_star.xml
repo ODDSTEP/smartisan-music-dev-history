@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [V173·收藏星形做小] 36dp→24dp 与菜单 PNG（nodpi 72px≈24dp）一致；形状路径不变。
+     [V172·收藏夹图标统一为星形] 常态灰星，与喜欢（爱心）区分。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path
+        android:fillColor="#7D7D7D"
+        android:pathData="M20,4 L24.1,15.3 L36.2,15.8 L26.7,23.2 L30,34.7 L20,28 L10,34.7 L13.3,23.2 L3.8,15.8 L15.9,15.3 Z" />
+</vector>

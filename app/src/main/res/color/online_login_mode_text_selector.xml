@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [V173·登录页崩溃修复] 登录方式切换按钮专用文字色（ColorStateList，走 getColorStateList，合法）。
+     选中态（enabled=false，浅灰底）用深灰保证清晰；可点态（enabled=true，白底）用深灰蓝。
+     与 online_login_mode_bg_selector 配套。 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false" android:color="#ff6e6e74" />
+    <item android:color="#ff4a5a6e" />
+</selector>

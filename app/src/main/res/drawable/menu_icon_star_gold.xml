@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [V172·取消收藏金黄色] 沿用 B 站收藏夹的黄色星形（#FFB300 琥珀金），
+     与喜欢（红爱心）、更改收藏夹（灰星）区分。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M20,4 L24.1,15.3 L36.2,15.8 L26.7,23.2 L30,34.7 L20,28 L10,34.7 L13.3,23.2 L3.8,15.8 L15.9,15.3 Z" />
+</vector>

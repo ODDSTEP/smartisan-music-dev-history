@@ -80,12 +80,17 @@ class BiliIdConverterTest {
     }
 
     @Test
-    fun `历史上报字段type等于2视频`() {
-        val f = BiliIdConverter.historyReportFields(bv, "csrfX")!!
+    fun `历史上报字段按权威文档含aid与cid且无type`() {
+        // [V173] /x/v2/history/report 必传 aid + cid（识别分P），没有 type 参数；
+        // 旧实现传 type=2 漏 cid → 服务端 -400，用户播放了却不进历史。
+        val f = BiliIdConverter.historyReportFields(bv, "12345", "csrfX")!!
         assertEquals("170001", f["aid"])
-        assertEquals("2", f["type"])
+        assertEquals("12345", f["cid"])
+        assertEquals("1", f["progress"])
+        assertEquals("android", f["platform"])
         assertEquals("csrfX", f["csrf"])
-        assertEquals(3, f.size)
+        assertEquals(null, f["type"])
+        assertEquals(5, f.size)
     }
 
     @Test
@@ -104,7 +109,8 @@ class BiliIdConverterTest {
         assertEquals(null, BiliIdConverter.batchDealFields("bad", listOf("1"), emptyList(), "csrfX"))
         assertEquals(null, BiliIdConverter.moveFields(bv, "", "dst", "csrfX"))
         assertEquals(null, BiliIdConverter.moveFields(bv, "src", "dst", ""))
-        assertEquals(null, BiliIdConverter.historyReportFields("bad", "csrfX"))
+        assertEquals(null, BiliIdConverter.historyReportFields("bad", "cid", "csrfX"))
+        assertEquals(null, BiliIdConverter.historyReportFields(bv, "", "csrfX")) // 缺 cid 拒绝
         assertEquals(null, BiliIdConverter.heartbeatFields(bv, "cid", 0, "csrfX"))
         assertEquals(null, BiliIdConverter.heartbeatFields(bv, "", 15, "csrfX"))
     }

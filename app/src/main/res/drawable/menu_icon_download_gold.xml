@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [V173·在线曲目下载] 按下态：拍版 A 金色版。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path android:fillColor="#FFFFB300" android:pathData="M17.5,6 H22.5 V24 H17.5 Z" />
+    <path android:fillColor="#FFFFB300" android:pathData="M11,21 L29,21 L20,31 Z" />
+    <path android:fillColor="#FFFFB300" android:pathData="M9,33 H31 V36.5 H9 Z" />
+</vector>

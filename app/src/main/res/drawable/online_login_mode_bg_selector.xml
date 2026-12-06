@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [V173·登录页崩溃修复] 在线登录方式切换按钮（扫码/Cookie）专用中性背景。
+     替换原先误用的 btn_text_color_selector——那是个 ColorStateList（<item android:color>），
+     当 background drawable 加载会抛 XmlPullParserException 首帧闪退。
+     enabled=false = 当前选中的模式 → 浅灰实底；enabled=true = 另一个可点模式 → 白底+浅灰边框。 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <shape android:shape="rectangle">
+            <solid android:color="#ffe8e8ea" />
+            <corners android:radius="6dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#ffffffff" />
+            <stroke android:width="1dp" android:color="#ffdcdce0" />
+            <corners android:radius="6dp" />
+        </shape>
+    </item>
+</selector>

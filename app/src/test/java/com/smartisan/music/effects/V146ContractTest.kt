@@ -121,7 +121,7 @@ class V146ContractTest {
     fun `平台图标重绘`() {
         val dir = File("src/main/res/drawable")
         for (name in listOf("bilibili", "netease", "applemusic", "kugou", "youtube", "spotube")) {
-            assertTrue("缺图标 online_icon_$name.xml", File(dir, "online_icon_$name.xml").exists())
+            assertTrue("缺图标 online_icon_${name}_normal.xml", File(dir, "online_icon_${name}_normal.xml").exists())
         }
         // [V156] 平台列表页改为原生源/插件源分组展示，图标不再在列表行内渲染（沿用标准白卡行）。
         // 图标映射统一收敛到 OnlineDock.platformIconFor（selector）供底栏固定项使用，此处只验其存在。
