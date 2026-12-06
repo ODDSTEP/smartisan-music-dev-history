@@ -40,7 +40,8 @@ internal fun FavoriteHistorySheet(
         SmartisanMenuTitleBar(title = "操作记录", onDismiss = onDismiss)
         Column(
             Modifier.fillMaxWidth()
-                .cardTextureMonet(R.drawable.revone_global_dialog_shape_background)
+                // [V174·弹窗地基] 纯列表弹窗用灰底直角，与标题栏衔接（非编辑类不用白底圆角）。
+                .cardTextureMonet(R.drawable.menu_dialog_background)
                 .padding(horizontal = dimensionResource(R.dimen.menu_dialog_horizontal_distance))
                 .padding(vertical = 12.dp),
         ) {
@@ -84,7 +85,11 @@ internal fun FavoriteHistorySheet(
                                         }
                                     },
                                     Modifier.height(36.dp),
-                                    backgroundRes = R.drawable.revone_dialog_button_right_bg_selector,
+                                    // [V177] 底部弹窗列表内的次要按钮：用底部中性样式，
+                                    // 不用居中弹窗的 revone_dialog_button_right_bg_selector（圆角/语义都不对）。
+                                    // 白底必须配主题色文字，否则默认白字看不见。
+                                    backgroundRes = R.drawable.online_login_mode_bg_selector,
+                                    textColorRes = R.color.blue_btn_text_color_selector,
                                 )
                             }
                         }

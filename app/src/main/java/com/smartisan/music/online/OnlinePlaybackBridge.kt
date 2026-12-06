@@ -231,6 +231,27 @@ object OnlinePlaybackBridge {
         return OnlineResult.Success(items.size)
     }
 
+    /**
+     * [V172·在线曲目与本地歌单同列表] 把一串「本地占位项 + 在线占位项」的 MediaItem
+     * 还原成可播队列：在线项取流→缓存→真实 uri，本地项原样保留，顺序不变。
+     * 供歌单详情 / 我喜欢列表的「点播 / 随机播放」共用，实现"混在一个列表里、各走各的播放路径"。
+     */
+    suspend fun prepareMixedQueue(
+        context: Context,
+        items: List<MediaItem>,
+        onlineTracksById: Map<String, OnlineTrack>,
+    ): List<MediaItem> = withContext(Dispatchers.IO) {
+        items.mapNotNull { item ->
+            if (!isOnline(item.mediaId)) {
+                item // 本地曲目原样保留
+            } else {
+                val track = onlineTracksById[item.mediaId] ?: return@mapNotNull null
+                val source = SourceRegistry.get(track.sourceId) ?: return@mapNotNull null
+                prepareItem(context, track, source, 0)
+            }
+        }
+    }
+
     /** 单首取流→缓存→MediaItem；失败返回 null（不抛），由调用方跳过并计数。 */
     private suspend fun prepareItem(
         context: Context,
@@ -298,6 +319,7 @@ object OnlinePlaybackBridge {
     private fun onlineExtras(track: OnlineTrack) = android.os.Bundle().apply {
         putString("online_source_id", track.sourceId)
         putString("online_track_id", track.id)
+        putString("online_artist_id", track.artistId)
     }
 
     /** 在线曲目稳定的 mediaId（占位项与真实播放项共用，供列表高亮/菜单反查）。 */
@@ -394,4 +416,20 @@ object OnlinePlaybackBridge {
 
     /** 判断一个 mediaId 是否在线曲目。 */
     fun isOnline(mediaId: String): Boolean = mediaId.startsWith(MEDIA_ID_PREFIX)
+
+    /** [V172] 从在线曲目的 MediaItem 反查出 [OnlineTrack]（供大播放页菜单做更改收藏夹/取消收藏/点赞/查看UP主）。 */
+    fun trackFromMediaItem(item: MediaItem): OnlineTrack? {
+        val extras = item.mediaMetadata.extras ?: return null
+        val sourceId = extras.getString("online_source_id") ?: return null
+        val trackId = extras.getString("online_track_id") ?: return null
+        val meta = item.mediaMetadata
+        return OnlineTrack(
+            id = trackId,
+            title = meta.title?.toString() ?: "",
+            artist = meta.artist?.toString() ?: "",
+            artworkUrl = meta.artworkUri?.toString(),
+            sourceId = sourceId,
+            artistId = extras.getString("online_artist_id") ?: "",
+        )
+    }
 }

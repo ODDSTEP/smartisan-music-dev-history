@@ -76,17 +76,25 @@ internal fun PlaylistRootPage(
                 Row(
                     Modifier.fillMaxWidth()
                         .height(60.dp)
-                        .graphicsLayer { alpha = if (editMode) 0.35f else 1f }
+                        // [V172·编辑态背景消失] 旧写法把整行 alpha 压到 0.35，白条跟着变透明
+                        // （露出纹理=看起来"背景没了"）。改为：背景换成按压态灰 9-patch，
+                        // 只让加号/文字置灰，白条本身仍然是完整不透明的一块。
                         .smartisanPainterBackground(
                             rememberSmartisanDrawablePainter(
-                                R.drawable.list_header_selector,
-                                enabled = !editMode,
+                                if (editMode) R.drawable.list_item_pressed
+                                else R.drawable.list_header_selector,
                                 pressed = pressed,
                             )
                         )
                         // [v11] 「新建播放列表」白条叠加同款莫奈渐变（底色透明，保留 PNG 按下态）；
-                        // 关闭莫奈时这一层不绘制，原样零改动。
-                        .monetContentBackground(androidx.compose.ui.graphics.Color.Transparent)
+                        // 关闭莫奈时这一层不绘制，原样零改动。编辑态不叠加，否则渐变会冲淡灰底。
+                        .then(
+                            if (editMode) Modifier
+                            else
+                                Modifier.monetContentBackground(
+                                    androidx.compose.ui.graphics.Color.Transparent
+                                )
+                        )
                         .clickable(
                             source,
                             null,
@@ -98,11 +106,14 @@ internal fun PlaylistRootPage(
                     Image(
                         rememberSmartisanDrawablePainter(R.drawable.add_icon_selector, pressed = pressed),
                         null,
-                        Modifier.width(60.dp).fillMaxHeight(),
+                        Modifier.width(60.dp)
+                            .fillMaxHeight()
+                            .graphicsLayer { alpha = if (editMode) 0.35f else 1f },
                         contentScale = ContentScale.None,
                     )
                     BasicText(
                         stringResource(R.string.new_playlist),
+                        modifier = Modifier.graphicsLayer { alpha = if (editMode) 0.35f else 1f },
                         style =
                             TextStyle(
                                 color = colorResource(R.color.list_item_first_line),

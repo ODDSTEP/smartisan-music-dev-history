@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,8 +31,8 @@ import androidx.compose.ui.unit.sp
 import com.smartisan.music.R
 import com.smartisan.music.ui.components.collectSmartisanPressedAsState
 import com.smartisan.music.ui.components.smartisanClick
+import com.smartisan.music.ui.components.smartisanShadowBackground
 import com.smartisan.music.ui.components.smartisanTextSize
-import com.smartisan.music.ui.theme.monetSurfaceContainer
 
 /**
  * [1.4.46·卡片式UI] 在线音乐卡片组件。
@@ -42,21 +40,30 @@ import com.smartisan.music.ui.theme.monetSurfaceContainer
  * 不引入网络图片（避免明文/流量问题），封面用带首字的占位方块。
  */
 
-/** 卡片容器：统一圆角 + 莫奈容器色（无莫奈时退回主题资源色）。 */
+/**
+ * 卡片容器：统一走项目标准卡片底图（`group_list_item_bg_single` + 阴影，10dp 圆角）。
+ * [V178·卡片统一] 旧版用 Material `Surface(RoundedCornerShape(12.dp), tonalElevation)` 自造了一套
+ * 12dp 卡片，与设置页/更多页的标准卡片不是一套；现统一为标准卡，禁止再另起一套。
+ */
 @Composable
 internal fun OnlineCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val color = monetSurfaceContainer() ?: colorResource(R.color.list_selection_background)
-    Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = dimensionResource(R.dimen.list_item_left_right_margin), vertical = 5.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = color,
-        tonalElevation = 1.dp,
-    ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), content = content)
-    }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = dimensionResource(R.dimen.list_item_left_right_margin),
+                vertical = 5.dp,
+            )
+            .smartisanShadowBackground(
+                R.drawable.group_list_item_bg_single,
+                R.drawable.list_content_item_single_shadow,
+            )
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        content = content,
+    )
 }
 
 /** [V156·复用现成搜索框] 直接复用全局搜索同款 SearchField（胶囊搜索框），
@@ -94,26 +101,30 @@ internal fun OnlineTrackCard(
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectSmartisanPressedAsState()
-    val color = monetSurfaceContainer() ?: colorResource(R.color.list_selection_background)
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = color,
-        tonalElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = dimensionResource(R.dimen.list_item_left_right_margin), vertical = 4.dp)
-            .clickable(interactionSource = interactions, indication = null, onClick = smartisanClick(onClick)),
+    // [V178·卡片统一] 容器改标准卡片底图（10dp + 阴影），不再用 Surface(12dp)；
+    // 卡片内部结构元素（封面方块）不加圆角，圆角只属于整卡最外圈。
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = dimensionResource(R.dimen.list_item_left_right_margin),
+                vertical = 4.dp,
+            )
+            .smartisanShadowBackground(
+                R.drawable.group_list_item_bg_single,
+                R.drawable.list_content_item_single_shadow,
+                pressed = pressed,
+            )
+            .clickable(interactionSource = interactions, indication = null, onClick = smartisanClick(onClick))
+            .heightIn(min = 62.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        // 封面占位：首字方块（无网络图片，避免明文/流量；直角，卡内不加圆角）
+        Box(
+            Modifier.size(44.dp).background(colorResource(R.color.btn_text_color_blue)),
+            contentAlignment = Alignment.Center,
         ) {
-            // 封面占位：首字方块（无网络图片，避免明文/流量）
-            Box(
-                Modifier.size(44.dp).background(
-                    colorResource(R.color.btn_text_color_blue),
-                    RoundedCornerShape(8.dp),
-                ),
-                contentAlignment = Alignment.Center,
-            ) {
                 BasicText(
                     title.take(1).ifEmpty { "♪" },
                     style = TextStyle(color = Color.White, fontSize = 20.sp),
@@ -164,5 +175,4 @@ internal fun OnlineTrackCard(
                 }
             }
         }
-    }
 }

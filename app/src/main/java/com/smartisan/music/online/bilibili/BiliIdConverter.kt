@@ -90,11 +90,19 @@ object BiliIdConverter {
         )
     }
 
-    /** 历史上报字段（PiliPlus http/video.dart historyReport，type=2 视频）。 */
-    fun historyReportFields(bvid: String, csrf: String): Map<String, String>? {
+    /**
+     * 历史上报字段（bilibili-API-collect video/report.md：/x/v2/history/report）。
+     * [V173·历史不出现根治] 该接口 **aid 与 cid 都是必传**（cid 识别分P），且没有 type 参数。
+     * 旧实现只传 aid + type=2、漏传 cid → 服务端 -400，但调用方吞掉返回值照打"已提交"，
+     * 用户表现=播放了却没有历史记录。此处 cid 必填，缺失则返回 null 拒绝上报。
+     */
+    fun historyReportFields(bvid: String, cid: String, csrf: String): Map<String, String>? {
         val aid = bv2av(bvid) ?: return null
-        if (csrf.isEmpty()) return null
-        return mapOf("aid" to aid.toString(), "type" to "2", "csrf" to csrf)
+        if (cid.isEmpty() || csrf.isEmpty()) return null
+        return mapOf(
+            "aid" to aid.toString(), "cid" to cid,
+            "progress" to "1", "platform" to "android", "csrf" to csrf,
+        )
     }
 
     /** 进度心跳字段（PiliPlus http/video.dart heartBeat，UGC type=3）。 */

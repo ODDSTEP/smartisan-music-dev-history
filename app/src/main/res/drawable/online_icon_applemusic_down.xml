@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 在线平台图标·applemusic·选中（底栏同款红） · Apple Music 官方双联音符：两音符头 + 双符干 + 横梁 -->
+<!-- [V172·按官方LOGO重绘+尺寸对齐底栏原生图标] Apple Music：实心双八分音符，对齐底栏尺寸 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="36dp"
-    android:height="36dp"
-    android:viewportWidth="40"
-    android:viewportHeight="40">
-    <path android:fillColor="#F4455D" android:pathData="M8,28 A4,4 0 1,0 16,28 A4,4 0 1,0 8,28 Z" />
-    <path android:fillColor="#F4455D" android:pathData="M24,24 A4,4 0 1,0 32,24 A4,4 0 1,0 24,24 Z" />
-    <path android:fillColor="#F4455D" android:pathData="M14,13 L16,13 L16,28 L14,28 Z" />
-    <path android:fillColor="#F4455D" android:pathData="M30,9 L32,9 L32,24 L30,24 Z" />
-    <path android:fillColor="#F4455D" android:pathData="M14,13 L32,9 L32,13 L14,17 Z" />
+    android:width="36dp" android:height="36dp" android:viewportWidth="40" android:viewportHeight="40">
+    <path android:fillColor="#F4455D" android:pathData="M12,6 H16.5 V27 H12 Z" />
+    <path android:fillColor="#F4455D" android:pathData="M30,4 H34.5 V25 H30 Z" />
+    <path android:fillColor="#F4455D" android:pathData="M12,6 L34.5,4 V7.5 L12,9.5 Z" />
+    <path android:fillColor="#F4455D" android:pathData="M8,27.5 A5,5 0 1 1 8,37.5 A5,5 0 1 1 8,27.5 Z" />
+    <path android:fillColor="#F4455D" android:pathData="M29,25.5 A5,5 0 1 1 29,35.5 A5,5 0 1 1 29,25.5 Z" />
+
 </vector>

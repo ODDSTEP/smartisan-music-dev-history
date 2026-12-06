@@ -43,11 +43,14 @@ data class OnlineDockTab(
     val iconRes: Int,
 )
 
-/** 由 source 生成底栏项：名称用短名（底栏窄），图标用按平台风格重绘的矢量图。 */
+/**
+ * 由 source 生成底栏项：**名称必须用平台显示名**（与设置-在线音乐卡片一致），
+ * 不得自造「B站/网易」这类短名（用户明确要求：卡片里叫什么，底栏就叫什么）。
+ */
 internal fun onlineDockTabOf(source: OnlineSource): OnlineDockTab =
     OnlineDockTab(
         sourceId = source.sourceId,
-        label = platformShortLabel(source.sourceId, source.displayName),
+        label = source.displayName,
         iconRes = platformIconFor(source.sourceId),
     )
 

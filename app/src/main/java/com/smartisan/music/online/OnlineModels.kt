@@ -17,6 +17,8 @@ data class OnlineTrack(
     val durationMs: Long = 0L,
     /** 平台标识（bilibili / netease / 插件 id），用于回调正确的 source。 */
     val sourceId: String,
+    /** [V172] UP主/歌手在平台侧的用户 id（B站=mid）。用于「查看UP主」直接跳平台主页。 */
+    val artistId: String = "",
     /** 可选：直接可播的 URL（已有稳定直链时填，省一次 stream 调用）。 */
     val streamUrl: String? = null,
     /** [V167] 备用流地址（B站 dash.audio[].backup_url 的其它 CDN 节点）。
@@ -40,6 +42,8 @@ data class OnlineCollection(
     val sourceId: String,
     /** 是否为"我喜欢的/默认收藏夹"这类规范集合，UI 可优先但用户能选其它。 */
     val isFavorite: Boolean = false,
+    /** [V173] 可见范围：1=公开 0=私密（B站 privacy 口径）。用于编辑收藏夹撤销恢复原值。 */
+    val privacy: Int = 1,
 )
 
 /**

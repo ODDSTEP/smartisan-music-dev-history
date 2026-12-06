@@ -2,6 +2,7 @@ package com.smartisan.music.online.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
@@ -16,7 +17,9 @@ import com.smartisan.music.R
 import com.smartisan.music.online.*
 import com.smartisan.music.online.OnlineSource.Capability
 import com.smartisan.music.ui.components.SmartisanSwitch
+import com.smartisan.music.ui.components.collectSmartisanPressedAsState
 import com.smartisan.music.ui.components.smartisanClick
+import com.smartisan.music.ui.components.smartisanStateColor
 import com.smartisan.music.ui.settings.RowShape
 import com.smartisan.music.ui.settings.SettingsRow
 import com.smartisan.music.ui.settings.settingsTextStyle
@@ -119,15 +122,27 @@ internal fun OnlineAccountsSection() {
 
 /**
  * 标准设置行的右侧值：蓝色文字（+可选箭头），与 SettingsValueRow 同款视觉。
+ * [V174·主题色] 必须走 smartisanStateColor——它内部对 blue_btn_text_color_selector
+ * 做 themedInk 染色，换色彩主题时蓝字跟着变。旧版直接 colorResource 读 selector 默认色，
+ * 跳过 themedInk，导致这几个新设置项在别的主题下不变色，与其他设置项"性质不一样"。
  */
 @Composable
 internal fun RowScope.StandardRowValue(text: String, arrow: Boolean) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectSmartisanPressedAsState()
+    val focused by source.collectIsFocusedAsState()
     BasicText(
         text,
         Modifier.padding(end = if (arrow) 2.dp else 10.dp),
         style =
             settingsTextStyle(summary = true)
-                .copy(color = colorResource(R.color.blue_btn_text_color_selector)),
+                .copy(
+                    color = smartisanStateColor(
+                        R.color.blue_btn_text_color_selector,
+                        pressed = pressed,
+                        focused = focused,
+                    )
+                ),
         maxLines = 1,
         overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
     )
@@ -201,7 +216,8 @@ internal fun OnlinePluginManageSection() {
                     indication = null,
                 ) { confirmUninstall = manifest }.padding(horizontal = 8.dp, vertical = 4.dp),
                 style = settingsTextStyle(summary = true)
-                    .copy(color = colorResource(R.color.blue_btn_text_color_selector)),
+                    // [V174·主题色] 同样走 smartisanStateColor 让蓝字随主题变，不再 colorResource 绕过 themedInk。
+                    .copy(color = smartisanStateColor(R.color.blue_btn_text_color_selector)),
                 maxLines = 1,
             )
             SmartisanSwitch(enabled, { applyToggle(it) }, Modifier.clearAndSetSemantics {})

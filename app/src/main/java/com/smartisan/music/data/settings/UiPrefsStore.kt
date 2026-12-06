@@ -35,6 +35,12 @@ object UiPrefsStore {
 
     suspend fun setLogEnabled(context: Context, enabled: Boolean) {
         context.uiPrefsDataStore.edit { it[LogEnabledKey] = enabled }
+        // [V172·开关立即生效] 旧实现只写预置，不同步 AppLog.enabled（注释说同步、代码没做）：
+        // 设置页关掉/打开日志开关，实际写入行为完全不变。这里立即落值。
+        com.smartisan.music.diagnostics.AppLog.enabled = enabled
+        if (enabled) {
+            com.smartisan.music.diagnostics.AppLog.i("AppLog", "运行日志已开启")
+        }
     }
 
     /**

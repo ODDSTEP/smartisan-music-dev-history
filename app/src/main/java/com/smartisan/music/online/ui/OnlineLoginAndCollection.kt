@@ -198,7 +198,9 @@ internal fun LoginSheet(
         )
         Column(
             Modifier.fillMaxWidth()
-                .cardTextureMonet(R.drawable.menu_dialog_background)
+                // [V176·圆角根治] 标题栏左右上角圆、下缘直角；内容用直角白卡衔接，
+                // 不再是四角圆角的 shape_background（会在左右上角冒圆角、与标题栏断层）。
+                .cardTextureMonet(R.drawable.revone_global_dialog_message_background)
                 .padding(horizontal = dimensionResource(R.dimen.menu_dialog_horizontal_distance))
                 .padding(vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -207,19 +209,25 @@ internal fun LoginSheet(
                 Capability.LOGIN_COOKIE in source.capabilities
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // [V173·登录页崩溃修复] 登录方式切换按钮：专用中性背景 + 专用文字色。
+                    // 原写法把 btn_text_color_selector（ColorStateList）当 background drawable，
+                    // AppCompatResources.getDrawable 解析 <selector> 时 <item> 无 drawable 属性 →
+                    // 首帧组合抛 XmlPullParserException 闪退（用户实测 1.5.2 点登录必崩）。
                     com.smartisan.music.ui.components.SmartisanDialogButton(
                         "扫码登录",
                         { mode = "qr" },
                         Modifier.weight(1f),
                         enabled = mode != "qr",
-                        backgroundRes = R.drawable.btn_text_color_selector,
+                        backgroundRes = R.drawable.online_login_mode_bg_selector,
+                        textColorRes = R.color.online_login_mode_text_selector,
                     )
                     com.smartisan.music.ui.components.SmartisanDialogButton(
                         "Cookie 登录",
                         { mode = "cookie" },
                         Modifier.weight(1f),
                         enabled = mode != "cookie",
-                        backgroundRes = R.drawable.btn_text_color_selector,
+                        backgroundRes = R.drawable.online_login_mode_bg_selector,
+                        textColorRes = R.color.online_login_mode_text_selector,
                     )
                 }
                 Spacer(Modifier.height(16.dp))

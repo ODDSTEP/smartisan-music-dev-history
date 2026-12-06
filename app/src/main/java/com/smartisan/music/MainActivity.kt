@@ -47,6 +47,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -55,6 +57,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.smartisan.music.data.settings.ColorThemeStore
 import com.smartisan.music.data.settings.ThemeSettingsStore
@@ -144,6 +149,24 @@ class MainActivity : AppCompatActivity() {
                     // 离开时恢复，避免切到别的 Activity 状态栏仍隐藏
                     controller.show(WindowInsetsCompat.Type.statusBars())
                 }
+            }
+            // [V178·输入法焦点根治] App 退到后台时统一清焦点、收起键盘。
+            // 现象：搜索框（全局搜索 / 收藏夹夹内搜索 / 设置输入框）持有焦点时进大播放页，
+            // 切后台再回前台，系统会恢复该焦点并自动弹出输入法，覆盖大播放页导致界面错乱。
+            // 旧解法只在 GlobalSearchScreen 跳转前局部 clearFocus；这里提升到根层：
+            // 任何输入框只要 App 退后台就清掉焦点，回前台不再自动弹 IME。
+            val rootFocusManager = LocalFocusManager.current
+            val rootKeyboard = LocalSoftwareKeyboardController.current
+            val rootLifecycle = LocalLifecycleOwner.current
+            DisposableEffect(rootLifecycle) {
+                val focusObserver = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_PAUSE) {
+                        rootKeyboard?.hide()
+                        rootFocusManager.clearFocus(force = true)
+                    }
+                }
+                rootLifecycle.lifecycle.addObserver(focusObserver)
+                onDispose { rootLifecycle.lifecycle.removeObserver(focusObserver) }
             }
             MusicTheme(dynamicColor = false) {
                 CompositionLocalProvider(LocalColorTheme provides colorTheme) {

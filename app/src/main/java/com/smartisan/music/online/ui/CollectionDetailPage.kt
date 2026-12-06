@@ -21,7 +21,9 @@ import com.smartisan.music.online.OnlinePlaybackBridge.PlayMode
 import com.smartisan.music.ui.components.SmartisanTitleBarAction
 import com.smartisan.music.ui.components.TrackActionItem
 import com.smartisan.music.ui.components.TrackActionsOverlay
+import com.smartisan.music.ui.library.cardTextureMonet
 import com.smartisan.music.ui.songs.SmartisanSongRow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 /**
@@ -39,6 +41,8 @@ internal fun CollectionDetailPage(
     onEdit: (OnlineCollection) -> Unit,
     message: String,
     onMessage: (String) -> Unit,
+    // [V172] 在线曲目加入本地播放列表（由上层接 requestAddToPlaylist）
+    onAddToPlaylist: (OnlineTrack) -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -52,8 +56,13 @@ internal fun CollectionDetailPage(
     var menuTrack by remember { mutableStateOf<OnlineTrack?>(null) }
     var manageTrack by remember { mutableStateOf<OnlineTrack?>(null) }
     var favoriteIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // [V172] 喜欢（点赞）状态 + 在线歌曲信息弹窗
+    var menuLiked by remember { mutableStateOf(false) }
+    var infoTrack by remember { mutableStateOf<OnlineTrack?>(null) }
     // [V152·查看UP主] 非空时列表显示该UP主在本平台的搜索结果（不是收藏夹内容）
     var artistQuery by remember { mutableStateOf<String?>(null) }
+    // [V173·操作历史面板] 编辑收藏夹里点「操作记录」打开，逐条可撤销
+    var showHistory by remember { mutableStateOf(false) }
 
     // 加载/重载（换夹或改 keyword 都从第 0 页开始）；查看UP主时改走平台搜索
     LaunchedEffect(collection.id, keyword, artistQuery) {
@@ -105,19 +114,60 @@ internal fun CollectionDetailPage(
         }
     }
 
-    // 打开菜单时查一次收藏状态（默认勾选=当前所在夹），供"更改收藏夹"用
+    // 打开菜单时查一次收藏状态（默认勾选=当前所在夹），供"更改收藏夹"用；顺带查点赞状态
     LaunchedEffect(menuTrack?.id) {
         val t = menuTrack ?: return@LaunchedEffect
         favoriteIds = when (val r = source.favoriteState(t)) {
             is OnlineResult.Success -> r.data.inCollectionIds.toSet()
             else -> emptySet()
         }
+        menuLiked = when (val r = source.likeState(t)) {
+            is OnlineResult.Success -> r.data
+            else -> false
+        }
     }
 
-    // 在线专用操作菜单项
-    val onlineActions = remember(menuTrack, favoriteIds) {
+    // 在线专用操作菜单项（[V172] 8 项：收藏夹三键 / 加队 / 查看UP主 / 加歌单 / 分享 / 歌曲信息）
+    val onlineActions = remember(menuTrack, favoriteIds, menuLiked) {
         val t = menuTrack
         if (t == null) emptyList() else buildList {
+            val canManage = com.smartisan.music.online.OnlineSource.Capability.COLLECTION_MANAGE in source.capabilities
+            add(
+                TrackActionItem(
+                    labelRes = R.string.online_change_collection,
+                    iconRes = R.drawable.menu_icon_star_gold,
+                    pressedIconRes = R.drawable.menu_icon_star,
+                    enabled = canManage,
+                ) {
+                    menuTrack = null
+                    manageTrack = t
+                },
+            )
+            // [V174] 去掉「取消收藏」菜单项：8 项在 4 列网格里正好 4+4 排满，不再落单。
+            // 取消收藏仍可从编辑收藏夹页的操作入口完成，本菜单不再重复提供。
+            add(
+                TrackActionItem(
+                    labelRes = if (menuLiked) R.string.cancel_love else R.string.love,
+                    iconRes =
+                        if (menuLiked) R.drawable.more_select_icon_favorite_cancel
+                        else R.drawable.more_select_icon_favorite_add,
+                    pressedIconRes =
+                        if (menuLiked) R.drawable.more_select_icon_favorite_cancel_down
+                        else R.drawable.more_select_icon_favorite_add_down,
+                    selected = menuLiked,
+                ) {
+                    menuTrack = null
+                    val target = !menuLiked
+                    scope.launch {
+                        onMessage(
+                            when (val r = source.setLike(t, target)) {
+                                is OnlineResult.Success -> if (target) "已喜欢" else "已取消喜欢"
+                                is OnlineResult.Error -> "操作失败：${r.reason}"
+                            }
+                        )
+                    }
+                },
+            )
             add(
                 TrackActionItem(
                     labelRes = R.string.online_add_next,
@@ -139,50 +189,79 @@ internal fun CollectionDetailPage(
                     }
                 },
             )
-            val canManage = com.smartisan.music.online.OnlineSource.Capability.COLLECTION_MANAGE in source.capabilities
+            // [V173·缺键修复] 去掉 `if (artist.isNotBlank())` 门槛——B站收藏夹部分曲目 artist 为空，
+            // 导致"查看UP主"键消失、菜单少一项。改为始终显示，点击时按 mid/名字/兜底三级处理。
             add(
                 TrackActionItem(
-                    labelRes = R.string.online_change_collection,
-                    iconRes = R.drawable.more_select_icon_favorite_add,
-                    pressedIconRes = R.drawable.more_select_icon_favorite_add_down,
-                    enabled = canManage,
-                ) {
-                    menuTrack = null
-                    manageTrack = t
-                },
-            )
-            add(
-                TrackActionItem(
-                    labelRes = R.string.online_cancel_favorite,
-                    iconRes = R.drawable.more_select_icon_favorite_cancel,
-                    pressedIconRes = R.drawable.more_select_icon_favorite_cancel_down,
-                    enabled = canManage && favoriteIds.isNotEmpty(),
+                    labelRes = R.string.online_view_uploader,
+                    iconRes = R.drawable.more_select_icon_artist,
                 ) {
                     menuTrack = null
                     scope.launch {
-                        val del = favoriteIds.toList()
-                        onMessage(
-                            when (val r = source.setFavorite(t, emptyList(), del)) {
-                                is OnlineResult.Success -> "已取消收藏，正在刷新列表"
-                                is OnlineResult.Error -> "取消收藏失败：${r.reason}"
-                            }
-                        )
-                        // 取消后从当前列表移除该曲（若在夹内）
-                        tracks = tracks.filterNot { it.id == t.id }
+                        if (!com.smartisan.music.online.OnlineIntents.openUploader(context, t, source.sourceId)) {
+                            onMessage("无法打开 UP 主主页")
+                        }
                     }
                 },
             )
-            if (t.artist.isNotBlank()) {
-                add(
-                    TrackActionItem(
-                        labelRes = R.string.online_view_uploader,
-                        iconRes = R.drawable.more_select_icon_artist,
-                    ) {
-                        artistQuery = t.artist
-                        menuTrack = null
-                    },
-                )
-            }
+            add(
+                TrackActionItem(
+                    labelRes = R.string.add_to_playlist,
+                    iconRes = R.drawable.more_select_icon_addlist,
+                    pressedIconRes = R.drawable.more_select_icon_addlist_down,
+                ) {
+                    menuTrack = null
+                    // [V172] 先在缓存里留一份可重建元数据，歌单详情才能显示并播放这首在线曲目
+                    scope.launch {
+                        com.smartisan.music.online.OnlineTrackCache.upsert(context, t)
+                        onAddToPlaylist(t)
+                    }
+                },
+            )
+            add(
+                TrackActionItem(
+                    labelRes = R.string.share,
+                    iconRes = R.drawable.more_select_icon_share,
+                    pressedIconRes = R.drawable.more_select_icon_share_down,
+                ) {
+                    menuTrack = null
+                    shareOnlineTrack(context, t)
+                },
+            )
+            // [V173·下载入口] 在线曲目下载到本地音乐库（按品质设置选码率）
+            add(
+                TrackActionItem(
+                    labelRes = R.string.download,
+                    iconRes = R.drawable.menu_icon_download,
+                    pressedIconRes = R.drawable.menu_icon_download_gold,
+                ) {
+                    menuTrack = null
+                    scope.launch {
+                        onMessage(context.getString(R.string.download_started))
+                        val quality = com.smartisan.music.data.settings.DownloadQualityStore
+                            .globalFlow(context).firstOrNull()
+                            ?: com.smartisan.music.data.settings.DownloadQualityStore.HIGHEST
+                        val perPlatform = com.smartisan.music.data.settings.DownloadQualityStore
+                            .platformFlow(context, source.sourceId).firstOrNull()
+                        val q = perPlatform ?: quality
+                        when (val r = com.smartisan.music.online.OnlineDownloadManager.download(
+                            context, t, source, q,
+                        ) { pct -> /* 进度可后续接通知 */ }) {
+                            is OnlineResult.Success -> onMessage("已下载：${r.data}")
+                            is OnlineResult.Error -> onMessage("下载失败：${r.reason}")
+                        }
+                    }
+                },
+            )
+            add(
+                TrackActionItem(
+                    labelRes = R.string.action_song_info,
+                    iconRes = R.drawable.more_select_icon_song_info,
+                ) {
+                    menuTrack = null
+                    infoTrack = t
+                },
+            )
         }
     }
 
@@ -314,6 +393,96 @@ internal fun CollectionDetailPage(
                 }
             },
         )
+    }
+    // [V172] 在线歌曲信息弹窗（标题/UP主/时长/BVID/来源，不再按本地歌曲/歌手拆分）
+    infoTrack?.let { t ->
+        OnlineTrackInfoSheet(track = t, sourceName = source.displayName, onDismiss = { infoTrack = null })
+    }
+    // [V173·操作历史面板] 编辑收藏夹里点「操作记录」打开
+    if (showHistory) {
+        com.smartisan.music.online.ui.FavoriteHistorySheet(
+            onDismiss = { showHistory = false },
+            onNotice = { onMessage(it) },
+        )
+    }
+}
+
+/** [V172] 在线曲目分享：复制 B站视频链接到剪贴板，并拉起系统分享窗口。 */
+private fun shareOnlineTrack(context: android.content.Context, track: OnlineTrack) {
+    val bvid = track.id.substringBefore(':')
+    val url = "https://www.bilibili.com/video/$bvid"
+    runCatching {
+        val clip =
+            context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                as? android.content.ClipboardManager
+        clip?.setPrimaryClip(android.content.ClipData.newPlainText("B站视频", url))
+    }
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_TEXT, "${track.title} $url")
+    }
+    runCatching {
+        context.startActivity(android.content.Intent.createChooser(send, "分享"))
+    }.onFailure {
+        // 部分设备无分享组件时至少已复制链接
+        com.smartisan.music.diagnostics.AppLog.w("CollectionDetail", "分享窗口拉起失败: ${it.message}")
+    }
+}
+
+/** [V172] 在线歌曲信息（按 B 站叫法：标题 / UP主 / 时长 / BVID / 来源）。 */
+@Composable
+private fun OnlineTrackInfoSheet(
+    track: OnlineTrack,
+    sourceName: String,
+    onDismiss: () -> Unit,
+) {
+    com.smartisan.music.ui.components.SmartisanModal(onDismiss = onDismiss, bottom = true) {
+        com.smartisan.music.ui.components.SmartisanMenuTitleBar(
+            stringResource(R.string.action_song_info),
+            onDismiss,
+        )
+        Column(
+            Modifier.fillMaxWidth()
+                // [V174·弹窗地基] 标准弹窗内容必须套 menu_dialog_background（灰底直角，与标题栏衔接）。
+                // 旧版漏套 → 白板透明叠在列表上、文字像错位重叠，用户说"弹窗没做完整"。
+                .cardTextureMonet(R.drawable.menu_dialog_background)
+                .padding(horizontal = dimensionResource(R.dimen.menu_dialog_horizontal_distance))
+                .padding(top = 10.dp, bottom = 18.dp),
+        ) {
+            @Composable
+            fun row(label: String, value: String) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = androidx.compose.ui.Alignment.Top) {
+                    BasicText(
+                        label,
+                        Modifier.width(72.dp),
+                        style = TextStyle(
+                            color = androidx.compose.ui.res.colorResource(R.color.playing_subtitle_text),
+                            fontSize = 12.sp,
+                            platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = true),
+                        ),
+                        maxLines = 1,
+                    )
+                    BasicText(
+                        value,
+                        Modifier.weight(1f),
+                        style = TextStyle(
+                            color = androidx.compose.ui.res.colorResource(R.color.add_nav_text_color),
+                            fontSize = 13.sp,
+                            platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = true),
+                        ),
+                    )
+                }
+            }
+            row("标题", track.title)
+            if (track.artist.isNotBlank()) row("UP主", track.artist)
+            if (track.durationMs > 0) {
+                val s = track.durationMs / 1000
+                row("时长", "%d:%02d".format(s / 60, s % 60))
+            }
+            val bvid = track.id.substringBefore(':')
+            if (bvid.isNotBlank()) row("BVID", bvid)
+            row("来源", sourceName)
+        }
     }
 }
 

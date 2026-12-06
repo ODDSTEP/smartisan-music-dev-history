@@ -57,16 +57,20 @@ class V161ContractTest {
             !music.contains("Intent.ACTION_VIEW"))
     }
 
-    // ---- ④ 编辑收藏夹弹窗按标准样式（search_field 而非紫色圆角）----
+    // ---- ④ 编辑收藏夹弹窗按样板样式（播放速度弹窗：白卡+灰文本框 edit_text_bg）----
     @Test
-    fun `编辑收藏夹文本框须对齐编辑歌曲信息弹窗样式`() {
+    fun `编辑收藏夹文本框须对齐播放速度样板弹窗`() {
         val sheet = read("online/ui/CollectionEditSheet.kt")
-        val start = sheet.indexOf("private fun FieldBox")
-        val body = sheet.substring(start, sheet.length)
-        assertTrue("须用 search_field 原厂输入框背景", body.contains("R.drawable.search_field"))
-        assertTrue("须 Row 横排标签+输入框", body.contains("Row(") && body.contains("Modifier.width(84.dp)"))
-        assertTrue("不得再用紫色圆角 Surface", !body.contains("RoundedCornerShape"))
-        assertTrue("不得再用 list_selection_background", !body.contains("list_selection_background"))
+        // [V175] 用户明确样板=设置-均衡器-播放速度：文本框 edit_text_bg（灰）、弹窗白底圆角卡。
+        assertTrue("须用 edit_text_bg 灰文本框（样板同款）", sheet.contains("R.drawable.edit_text_bg"))
+        assertTrue("文本框文字须用 editor_text_color", sheet.contains("R.color.editor_text_color"))
+        // [V176] 用户纠正：底部弹窗=标题栏左右上角圆 + 直角内容衔接；内容必须是直角白卡，
+        // 不是四角圆角卡（那会在内容左右上角冒圆角、与标题栏断层）。
+        assertTrue("内容须用直角白卡与标题栏衔接", sheet.contains("R.drawable.revone_global_dialog_message_background"))
+        assertTrue("不得用四角圆角卡拼接标题栏", !sheet.contains("cardTextureMonet(R.drawable.revone_global_dialog_shape_background)"))
+        assertTrue("按钮须走主题色字", sheet.contains("R.color.blue_btn_text_color_selector"))
+        assertTrue("不得再用 search_field（非样板）", !sheet.contains("R.drawable.search_field"))
+        assertTrue("不得再用紫色圆角 Surface", !sheet.contains("RoundedCornerShape"))
     }
 
     // ---- ⑤ 更改收藏夹弹窗平铺 + 拖拽误触根治 ----

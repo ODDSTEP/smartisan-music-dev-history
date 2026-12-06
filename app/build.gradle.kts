@@ -45,8 +45,12 @@ android {
         // [V169] B站取流403根治（桌面UA）+ 真流播（边下边播）+ 支付跳转 + 研发数据口径整改。
         // [V170] 赞助方向纠错（收款码存相册）+ 字幕选轨 + 弹窗就绪 + 日志开关 + 联系开发者。
         // [V171] 底栏尺寸恢复/分组标题固定/收藏夹排序行删除/编辑弹窗对齐标准/字幕改 wbi 接口。
-        versionCode = 124
-        versionName = "1.5.1"
+        // [V174] 收藏夹菜单去取消收藏(8项)/查看UP主反查mid直达主页/在线歌曲信息补背景/设置项蓝字随主题。
+        // [V176] 弹窗结构纠正：底部=标题栏(上圆角)+直角内容；居中=灰卡(四角圆)+白直角内容。
+        // [V177] 卡片圆角治理：同卡多项 RowShape.at；档位组首尾圆角。
+        // [V178] 在线卡片统一标准卡/输入法焦点根治/编辑收藏夹保存入口修复。
+        versionCode = 127
+        versionName = "1.5.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["appLabel"] = "锤子音乐"

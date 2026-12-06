@@ -252,6 +252,11 @@ internal fun Context.toast(stringRes: Int) {
     Toast.makeText(this, getString(stringRes), Toast.LENGTH_SHORT).show()
 }
 
+/** [V172] 直接展示已拼好的文案（在线操作结果等）。 */
+internal fun Context.toastText(message: String) {
+    Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+}
+
 internal fun formatPlaybackTime(positionMs: Long): String {
     val totalSeconds = (positionMs / 1_000L).coerceAtLeast(0L)
     val hours = totalSeconds / 3_600L

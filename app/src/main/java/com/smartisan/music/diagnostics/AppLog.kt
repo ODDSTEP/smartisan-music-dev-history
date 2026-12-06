@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicLong
 object AppLog {
 
     private const val KeepDays = 7
-    private const val MaxLogBytes = 12L * 1024 * 1024
+    // [V172] 不再限制单文件大小：用户有清空入口，满了自己会删。
 
     /**
      * [V170] 日志总开关：关闭后 [write] 直接返回 —— 不写文件、也不再输出 logcat。
@@ -238,7 +238,9 @@ object AppLog {
                 " $level/$tag: $message\n"
         executor.execute {
             runCatching {
-                if (writtenToday.get() > MaxLogBytes) return@execute
+                // [V172·日志不设上限] 用户明确：日志就不该有上限，占用大了用户自己会删
+                // （设置页已有「清空日志」入口）。去掉旧的 12MB 截断/轮转——那套逻辑
+                // 正是「logcat 有、导出文件停在 06:37」的元凶。这里只管追加。
                 val f = todayFile(dir)
                 f.appendText(line)
                 writtenToday.set(f.length())

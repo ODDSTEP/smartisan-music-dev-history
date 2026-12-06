@@ -336,6 +336,7 @@ class BiliSource(private val context: Context) : OnlineSource {
                     id = bvid,
                     title = unescape(item.optString("title")),
                     artist = item.optString("author"),
+                    artistId = item.optLong("mid").takeIf { it > 0 }?.toString() ?: "",
                     artworkUrl = item.optString("pic").takeIf { it.startsWith("http") },
                     durationMs = parseDuration(item.optString("duration")),
                     sourceId = sourceId,
@@ -371,6 +372,7 @@ class BiliSource(private val context: Context) : OnlineSource {
                         artworkUrl = f.optString("cover").takeIf { it.startsWith("http") },
                         trackCount = f.optInt("media_count"),
                         sourceId = sourceId,
+                        privacy = f.optInt("privacy", 1), // [V173] 撤销编辑收藏夹需恢复原可见范围
                     )
                 }
             }
@@ -432,18 +434,53 @@ class BiliSource(private val context: Context) : OnlineSource {
     private fun trackFromFavItem(m: JSONObject): OnlineTrack {
         val bvid = m.optString("bvid")
         val cid = m.optLong("cid").toString()
+        val owner = m.optJSONObject("owner")
         return OnlineTrack(
             id = if (cid != "0") "$bvid:$cid" else bvid,
             title = m.optString("title"),
-            artist = m.optJSONObject("owner")?.optString("name") ?: m.optString("author"),
+            artist = owner?.optString("name") ?: m.optString("author"),
+            artistId = owner?.optLong("mid")?.takeIf { it > 0 }?.toString() ?: "",
             artworkUrl = m.optString("cover").takeIf { it.startsWith("http") },
             durationMs = m.optInt("duration") * 1000L,
             sourceId = sourceId,
         )
     }
 
+    /**
+     * [V174·查看UP主] 收藏夹列表（x/v3/fav/resource/list）的 media 不带 owner，
+     * 所以 track.artistId/artist 恒空，点"查看UP主"只会弹"没有信息"。
+     * 用 bvid 调官方详情接口 /x/web-interface/view 反查 data.owner.mid/name（该接口无需 WBI 签名，
+     * 2026-12-06 联网核对：返回 owner.mid/name/face）。有 midpoint 就直接用，省一次请求。
+     */
+    override suspend fun resolveUploader(track: OnlineTrack): OnlineResult<Pair<String, String>> =
+        withContext(Dispatchers.IO) {
+            // 只有 mid 已经拿到才省请求；仅有名字（收藏夹 author 字段常见）仍要反查 mid，
+            // 否则会退化成"按名字搜索"而不是直达 UP 主主页。
+            if (track.artistId.isNotBlank()) {
+                return@withContext OnlineResult.Success(track.artistId to track.artist)
+            }
+            val bvid = track.id.substringBefore(':')
+            if (bvid.isBlank()) return@withContext OnlineResult.Success("" to "")
+            val resp = when (val r = OnlineHttpClient.get(
+                "$API/x/web-interface/view?bvid=$bvid",
+                referer = REFERER,
+                headers = listOf("Cookie: ${cookieHeader()}"),
+            )) {
+                is OnlineResult.Success -> r.data
+                is OnlineResult.Error -> return@withContext OnlineResult.Error(r.reason)
+            }
+            val data = when (val r = parseBiliBody(resp.body)) {
+                is OnlineResult.Success -> r.data
+                is OnlineResult.Error -> return@withContext OnlineResult.Error(r.reason)
+            }
+            val owner = data.optJSONObject("owner")
+            val mid = owner?.optLong("mid")?.takeIf { it > 0 }?.toString().orEmpty()
+            val name = owner?.optString("name").orEmpty()
+            OnlineResult.Success(mid to name)
+        }
+
     // ---- 播放直链（DASH 音频，FLAC 优先） ----
-    override suspend fun stream(track: OnlineTrack): OnlineResult<OnlineTrack> = withContext(Dispatchers.IO) {
+    override suspend fun stream(track: OnlineTrack, quality: Int): OnlineResult<OnlineTrack> = withContext(Dispatchers.IO) {
         val (bvid, idCid) = parseId(track.id)
         if (bvid.isEmpty()) return@withContext OnlineResult.Error("无效视频 ID")
         // [V160·-400根治] playurl 强制需要 cid。收藏夹列表接口 /x/v3/fav/resource/list 返回的
@@ -451,23 +488,10 @@ class BiliSource(private val context: Context) : OnlineSource {
         // 不带 cid → B站直接回 {"code":-400,"message":"请求错误"}，全部曲目被跳过（真机日志铁证
         // 18 首全 -400/成功 0，尽管已装 v1.4.51 的 WBI+buvid+Referer 三修）。
         // lazer/PiliPlus 的取流都先按 bvid 调 view 拿真实 cid 再 playurl，这里对齐。
-        val cid: String = if (idCid.isNotEmpty() && idCid != "0") {
-            idCid
-        } else {
-            val view = when (val r = plainGet("/x/web-interface/view", "bvid=$bvid")) {
-                is OnlineResult.Success -> r.data
-                is OnlineResult.Error -> {
-                    AppLog.w(TAG, "取 cid 失败 bvid=$bvid reason=${r.reason}")
-                    return@withContext OnlineResult.Error(r.reason)
-                }
-            }
-            val c = view.optLong("cid").toString()
-            if (c == "0" || c.isEmpty()) {
-                AppLog.w(TAG, "view 无有效 cid bvid=$bvid")
-                return@withContext OnlineResult.Error("无法获取视频 cid（$bvid）")
-            }
-            AppLog.i(TAG, "view 补 cid 成功 bvid=$bvid")
-            c
+        // [V173] 抽成公共方法，历史/心跳上报同样需要 cid（/x/v2/history/report 必传）。
+        val cid = when (val r = resolveCid(bvid, idCid)) {
+            is OnlineResult.Success -> r.data
+            is OnlineResult.Error -> return@withContext OnlineResult.Error(r.reason)
         }
         // [V157·412根治] playurl 改走 WBI 签名（signedGet 内含访客指纹+失效重试），
         // 旧代码用裸 GET 无 w_rid/wts + 无 buvid → B站 WAF 直接 HTTP 412，收藏夹曲目全被跳过。
@@ -496,9 +520,9 @@ class BiliSource(private val context: Context) : OnlineSource {
                 if (normalized !in backups) backups.add(normalized)
             }
         }
-        // FLAC 无损优先
+        // [V173·下载品质] quality=0(最高可用) 走 FLAC 无损 + 最高码率；其余档跳过 FLAC 按需降码率。
         val flac = dash?.optJSONObject("flac")?.optJSONObject("audio")
-        if (flac != null) {
+        if (quality == 0 && flac != null) {
             url = flac.optString("baseUrl", flac.optString("base_url"))
             mime = "audio/flac"
             collectBackups(flac)
@@ -506,13 +530,21 @@ class BiliSource(private val context: Context) : OnlineSource {
         if (url.isEmpty()) {
             val audios = dash?.optJSONArray("audio")
             if (audios != null && audios.length() > 0) {
-                // 选码率最高的（dash.audio 通常按码率升序）
+                // 目标码率：高=最高(不限)、中=132K 档、省空间=64K 档；按 id 优先，找不到再退回最高。
+                val targetId =
+                    when (quality) {
+                        2 -> 30232 // 132K
+                        3 -> 30216 // 64K
+                        else -> null // 最高/高：取码率最高
+                    }
                 var best: JSONObject? = null
                 var bestBitrate = -1
                 for (i in 0 until audios.length()) {
                     val a = audios.optJSONObject(i) ?: continue
                     val br = a.optInt("bandwidth", 0)
-                    if (br > bestBitrate) { bestBitrate = br; best = a }
+                    val id = a.optInt("id")
+                    if (targetId != null && id == targetId) { best = a; break }
+                    if (targetId == null && br > bestBitrate) { bestBitrate = br; best = a }
                 }
                 best?.let {
                     url = it.optString("baseUrl", it.optString("base_url"))
@@ -759,6 +791,36 @@ class BiliSource(private val context: Context) : OnlineSource {
         if (r is OnlineResult.Error) OnlineResult.Error(r.reason) else OnlineResult.Success(Unit)
     }
 
+    // ---- [V172] 点赞（喜欢） ----
+    override suspend fun likeState(track: OnlineTrack): OnlineResult<Boolean> = withContext(Dispatchers.IO) {
+        val bvid = parseId(track.id).first
+        if (bvid.isEmpty()) return@withContext OnlineResult.Error("无效视频 ID")
+        val resp = OnlineHttpClient.get(
+            "$API/x/web-interface/archive/relation?bvid=$bvid",
+            referer = REFERER, headers = listOf("Cookie: ${cookieHeader()}"),
+        )
+        val data = when (resp) {
+            is OnlineResult.Success -> when (val r = parseBiliBody(resp.data.body)) {
+                is OnlineResult.Success -> r.data
+                is OnlineResult.Error -> return@withContext OnlineResult.Error(r.reason)
+            }
+            is OnlineResult.Error -> return@withContext OnlineResult.Error(resp.reason)
+        }
+        OnlineResult.Success(data.optInt("is_liked", 0) == 1)
+    }
+
+    override suspend fun setLike(track: OnlineTrack, liked: Boolean): OnlineResult<Unit> = withContext(Dispatchers.IO) {
+        val aid = BiliIdConverter.bv2av(parseId(track.id).first)
+            ?: return@withContext OnlineResult.Error("无法解析视频 aid")
+        val csrf = BiliIdConverter.csrfFromCookie(cookieHeader())
+            ?: return@withContext OnlineResult.Error("请先登录 B站")
+        val r = postForm(
+            "/x/web-interface/archive/like",
+            mapOf("aid" to aid.toString(), "like" to if (liked) "1" else "0", "csrf" to csrf),
+        )
+        if (r is OnlineResult.Error) OnlineResult.Error(r.reason) else OnlineResult.Success(Unit)
+    }
+
     // ---- [1.4.47] 收藏夹排序/编辑（严格按 PiliPlus：csrf=bili_jct，media_id=收藏夹 id） ----
 
     /**
@@ -824,25 +886,71 @@ class BiliSource(private val context: Context) : OnlineSource {
 
     // ---- 播放历史（PiliPlus: historyReport + heartbeat） ----
 
-    /** 播放开始：POST /x/v2/history/report {aid, type=2, csrf}。 */
+    /**
+     * [V173] 解析视频 cid：track.id 里带 ":cid" 直接用，否则调 /x/web-interface/view 补。
+     * stream / reportHistory / reportProgress 共用，保证三者 cid 口径一致。
+     */
+    private suspend fun resolveCid(bvid: String, idCid: String): OnlineResult<String> {
+        if (idCid.isNotEmpty() && idCid != "0") return OnlineResult.Success(idCid)
+        val view = when (val r = plainGet("/x/web-interface/view", "bvid=$bvid")) {
+            is OnlineResult.Success -> r.data
+            is OnlineResult.Error -> {
+                AppLog.w(TAG, "取 cid 失败 bvid=$bvid reason=${r.reason}")
+                return OnlineResult.Error(r.reason)
+            }
+        }
+        val c = view.optLong("cid").toString()
+        if (c == "0" || c.isEmpty()) {
+            AppLog.w(TAG, "view 无有效 cid bvid=$bvid")
+            return OnlineResult.Error("无法获取视频 cid（$bvid）")
+        }
+        AppLog.i(TAG, "view 补 cid 成功 bvid=$bvid")
+        return OnlineResult.Success(c)
+    }
+
+    /**
+     * 播放开始：POST /x/v2/history/report {aid, cid, progress, platform, csrf}。
+     * [V173·历史不出现根治] 旧实现漏传 cid + 用了不存在的 type=2 → 服务端 -400；
+     * 且吞掉 postForm 返回值照打"已提交"，日志假成功。现在必传 cid 并据返回值记日志。
+     */
     override suspend fun reportHistory(track: OnlineTrack): OnlineResult<Unit> = withContext(Dispatchers.IO) {
-        val fields = BiliIdConverter.historyReportFields(
-            parseId(track.id).first, BiliIdConverter.csrfFromCookie(cookieHeader()),
-        ) ?: return@withContext OnlineResult.Success(Unit) // 未登录/无 csrf 静默跳过，不打断播放
-        postForm("/x/v2/history/report", fields)
-        AppLog.i(TAG, "历史上报 aid=${fields["aid"]} 已提交")
-        OnlineResult.Success(Unit) // 上报失败不影响播放
+        val (bvid, idCid) = parseId(track.id)
+        val csrf = BiliIdConverter.csrfFromCookie(cookieHeader())
+        if (csrf.isEmpty()) return@withContext OnlineResult.Success(Unit) // 未登录静默跳过
+        val cid = when (val r = resolveCid(bvid, idCid)) {
+            is OnlineResult.Success -> r.data
+            is OnlineResult.Error -> return@withContext OnlineResult.Success(Unit) // 补 cid 失败不打断播放
+        }
+        val fields = BiliIdConverter.historyReportFields(bvid, cid, csrf)
+            ?: return@withContext OnlineResult.Success(Unit)
+        return@withContext when (val r = postForm("/x/v2/history/report", fields)) {
+            is OnlineResult.Success -> {
+                AppLog.i(TAG, "历史上报成功 aid=${fields["aid"]} cid=$cid bvid=$bvid")
+                OnlineResult.Success(Unit)
+            }
+            is OnlineResult.Error -> {
+                AppLog.w(TAG, "历史上报失败 bvid=$bvid reason=${r.reason}")
+                OnlineResult.Error(r.reason)
+            }
+        }
     }
 
     /** 进度心跳：POST /x/click-interface/web/heartbeat {bvid,cid,played_time,type=3,csrf}。 */
     override suspend fun reportProgress(track: OnlineTrack, playedSeconds: Int): OnlineResult<Unit> =
         withContext(Dispatchers.IO) {
             val (bvid, cidStr) = parseId(track.id)
+            val cid = when (val r = resolveCid(bvid, cidStr)) {
+                is OnlineResult.Success -> r.data
+                is OnlineResult.Error -> return@withContext OnlineResult.Success(Unit)
+            }
             val fields = BiliIdConverter.heartbeatFields(
-                bvid, cidStr, playedSeconds, BiliIdConverter.csrfFromCookie(cookieHeader()),
+                bvid, cid, playedSeconds, BiliIdConverter.csrfFromCookie(cookieHeader()),
             ) ?: return@withContext OnlineResult.Success(Unit)
-            postForm("/x/click-interface/web/heartbeat", fields)
-            OnlineResult.Success(Unit) // 心跳失败静默
+            when (val r = postForm("/x/click-interface/web/heartbeat", fields)) {
+                is OnlineResult.Error -> AppLog.w(TAG, "心跳上报失败 bvid=$bvid reason=${r.reason}")
+                else -> Unit
+            }
+            OnlineResult.Success(Unit) // 心跳失败静默，不影响播放
         }
 
     // ---- 工具 ----

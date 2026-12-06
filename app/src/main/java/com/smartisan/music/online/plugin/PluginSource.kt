@@ -195,7 +195,7 @@ class PluginSource(
     override suspend fun favorites(page: Int): OnlineResult<PageResult<OnlineTrack>> =
         collectionTracks("favorites", page)
 
-    override suspend fun stream(track: OnlineTrack): OnlineResult<OnlineTrack> {
+    override suspend fun stream(track: OnlineTrack, quality: Int): OnlineResult<OnlineTrack> {
         val r = call("stream", mapOf("id" to track.id, "quality" to "high")).clean()
         if (r is OnlineResult.Error) return OnlineResult.Error(r.reason)
         val map = (r as OnlineResult.Success).data

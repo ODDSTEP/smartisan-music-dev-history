@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit
  */
 object OnlineStreamCache {
     private const val TAG = "OnlineStreamCache"
-    private const val MAX_CACHE_BYTES = 300L * 1024 * 1024 // 300MB 上限，超出淘汰最旧
+    private const val MAX_CACHE_BYTES = 100L * 1024 * 1024 // [V173] 100MB 上限（在线曲多为一次性播放，收紧缓存），超出淘汰最旧
     // [V166] CDN 风控退避重试：最多 3 次，间隔 250/500ms，避免瞬时并发自踩 412/403。
     private const val STREAM_RETRY_TIMES = 3
     private const val STREAM_RETRY_DELAY_MS = 250L
@@ -79,6 +79,7 @@ object OnlineStreamCache {
                 when (result) {
                     is OnlineResult.Success -> {
                         AppLog.i(TAG, "流下载成功 node=$nodeIdx/${urls.size} host=$host attempt=$attempt")
+                        trim(context) // [V173] 新缓存落地即按上限淘汰最旧，避免单曲缓存无限累积
                         return@withContext result
                     }
                     is OnlineResult.Error -> {

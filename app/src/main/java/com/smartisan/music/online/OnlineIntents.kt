@@ -6,21 +6,39 @@ import android.net.Uri
 import android.widget.Toast
 
 /**
- * [V173] 在线平台跳转工具：查看 UP 主主页。
+ * [在线平台跳转工具] 查看 UP 主主页，UI 层唯一入口（收藏夹菜单 + 大播放页都走这里）。
  *
- * 统一给收藏夹菜单与大播放页菜单使用，避免两处各写一套导致"没反应/缺键"。
- * 策略：有 mid → 先试 B站 App scheme（bilibili://space/{mid}），失败回退网页；
- *       无 mid 但有名字 → 打开 B站 UP 主搜索；连名字都没有 → toast 明确告知，不静默。
+ * [V174·根治"该曲目没有可用的UP主信息"]：B站收藏夹列表接口（x/v3/fav/resource/list）
+ * 返回的 media 不带 owner，导致 track 的 mid/name 全空，旧实现直接弹 toast——
+ * 但每个 B站视频都有 bvid，可经 /x/web-interface/view 反查到 owner.mid。
+ * 现在先走 source.resolveUploader(track)（B站重写为 bvid 反查），拿到 mid/name 后：
+ *   有 mid   → B站 App scheme（bilibili://space/{mid}）→ 网页 space.bilibili.com/{mid}
+ *   仅名字   → B站 UP 主搜索
+ *   都没有   → 按名字在站点搜索；再无 → toast 明确告知，不静默。
+ * 跳转优先级与平台细节都在本文件，各平台反查逻辑留在各自 source，避免两处各写一套。
  */
 object OnlineIntents {
-    fun openUploader(
+    suspend fun openUploader(
         context: Context,
         track: OnlineTrack,
         sourceId: String = track.sourceId,
     ): Boolean {
-        // 目前只有 B站有明确的 UP 主主页概念；其它平台按名字搜索其站点
-        val mid = track.artistId
-        val name = track.artist
+        // 先让平台补全发布者账号（B站用 bvid 反查 mid；其它平台用曲目自带字段）
+        var mid = track.artistId
+        var name = track.artist
+        runCatching {
+            val source = SourceRegistry.get(sourceId)
+            if (source != null) {
+                when (val r = source.resolveUploader(track)) {
+                    is OnlineResult.Success -> {
+                        mid = r.data.first.ifBlank { mid }
+                        name = r.data.second.ifBlank { name }
+                    }
+                    is OnlineResult.Error -> Unit // 反查失败就用曲目自带字段继续兜底
+                }
+            }
+        }
+
         val candidates = mutableListOf<Uri>()
         if (sourceId == "bilibili") {
             if (mid.isNotBlank()) {
@@ -34,7 +52,7 @@ object OnlineIntents {
                 )
             }
         } else if (name.isNotBlank()) {
-            candidates += Uri.parse("https://www.baidu.com/s?wd=" + java.net.URLEncoder.encode("${name} ${sourceId}"))
+            candidates += Uri.parse("https://www.baidu.com/s?wd=" + java.net.URLEncoder.encode("$name $sourceId"))
         }
         if (candidates.isEmpty()) {
             Toast.makeText(context, "该曲目没有可用的 UP 主信息", Toast.LENGTH_SHORT).show()

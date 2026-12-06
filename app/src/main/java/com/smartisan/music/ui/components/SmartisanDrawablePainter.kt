@@ -118,7 +118,10 @@ internal fun rememberSmartisanDrawablePainter(
  */
 private val TINTABLE_DRAWABLES: Map<Int, ThemeTintMode> =
     mapOf(
-        R.drawable.check_box_selector to ThemeTintMode.LUMINANCE, // 编辑模式圆形勾选框
+        // [V173·勾选图标主题适配] 原 LUMINANCE 把红底和白勾一起按亮度染成相近主题色 →
+        // 部分主题下勾与底糊成一片看不清。改 RED_ONLY：只染红色底为主题前景色、白色勾原样保留，
+        // 保证任意主题下勾与底都是高对比。覆盖编辑模式/公开私密/更改收藏夹等所有勾选场景。
+        R.drawable.check_box_selector to ThemeTintMode.RED_ONLY,
         // 1.3.9：只染淡蓝圆盘、把蓝色加号挖成透明，加号不再消失。
         R.drawable.add_icon_selector to ThemeTintMode.ADD_PLUS_TRANSPARENT,
         R.drawable.playing_blueplay2_selector to ThemeTintMode.BLUE_ONLY, // 正在播放指示

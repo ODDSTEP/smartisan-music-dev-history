@@ -218,6 +218,7 @@
     <!-- V165 歌词挂载/嵌入 -->
     <string name="lyrics_manage">设置歌词</string>
     <string name="lyrics_manage_title">歌词设置</string>
+    <string name="lyrics_manage_tap_disc_hint">在大播放页点击唱盘即可显示或隐藏歌词</string>
     <string name="lyrics_manage_source">歌词来源</string>
     <string name="lyrics_manage_source_none">未检测到歌词</string>
     <string name="lyrics_manage_source_embedded">歌曲文件内嵌歌词</string>

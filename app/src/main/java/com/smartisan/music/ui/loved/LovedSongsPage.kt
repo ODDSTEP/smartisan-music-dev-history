@@ -45,6 +45,10 @@ import com.smartisan.music.ui.shell.ImmersiveActionRowVisibility
 import com.smartisan.music.ui.shell.ChromeSortBarVisibility
 import com.smartisan.music.data.favorite.FavoriteSongRecord
 import com.smartisan.music.playback.LocalPlaybackBrowser
+import kotlinx.coroutines.launch
+import com.smartisan.music.online.OnlinePlaybackBridge
+import com.smartisan.music.online.OnlineTrack
+import com.smartisan.music.online.SourceRegistry
 import com.smartisan.music.playback.replaceQueueAndPlay
 import com.smartisan.music.playback.replaceQueueAndPlayShuffled
 import com.smartisan.music.ui.artwork.AlbumArtworkLoader
@@ -78,6 +82,7 @@ internal fun LovedSongsPage(
     active: Boolean,
     mediaItems: List<MediaItem>,
     favoriteRecords: List<FavoriteSongRecord>,
+    onlineTracksById: Map<String, OnlineTrack> = emptyMap(),
     hiddenMediaIds: Set<String>,
     libraryLoaded: Boolean,
     onClose: (() -> Unit)?,
@@ -87,6 +92,8 @@ internal fun LovedSongsPage(
     modifier: Modifier = Modifier,
 ) {
     val browser = LocalPlaybackBrowser.current
+    val onlineController = com.smartisan.music.playback.LocalPlaybackController.current
+    val scope = rememberCoroutineScope()
     val artwork = rememberAlbumArtworkLoader()
     val playback = rememberSongPlaybackState()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -120,7 +127,12 @@ internal fun LovedSongsPage(
             val built =
                 buildLovedSongEntries(
                     favoriteRecords,
-                    mediaItems.filterNot { it.mediaId in hiddenMediaIds },
+                    mediaItems.filterNot { it.mediaId in hiddenMediaIds } +
+                        // [V172] 本地库查不到的在线 mediaId，用缓存元数据重建占位曲目行
+                        onlineTracksById
+                            .filterKeys { it !in hiddenMediaIds }
+                            .values
+                            .map(OnlinePlaybackBridge::buildPlaceholderMediaItem),
                 )
             // 对 mediaItem 用歌曲页排序逻辑排序，保持收藏记录（likedAt）关联
             val sortedItems =
@@ -130,6 +142,37 @@ internal fun LovedSongsPage(
             val byId = built.associateBy { it.mediaItem.mediaId }
             sortedItems.mapNotNull { byId[it.mediaId] }
         }
+    // [V172] 我喜欢的列表里的在线曲目：取流后播放；本地曲目仍走原本地播放链路
+    fun playLovedRequest(request: LovedSongsPlaybackRequest) {
+        if (request.mediaItems.none { OnlinePlaybackBridge.isOnline(it.mediaId) }) {
+            browser.replaceQueueAndPlay(request.mediaItems, request.startIndex, keepShuffle = true)
+            return
+        }
+        val tracks = request.mediaItems.mapNotNull { onlineTracksById[it.mediaId] }
+        val first = tracks.firstOrNull()
+        if (onlineController == null || first == null) {
+            android.widget.Toast.makeText(context, "播放器未就绪", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val source = SourceRegistry.get(first.sourceId) ?: return
+        scope.launch {
+            when (val r = OnlinePlaybackBridge.play(
+                context = context.applicationContext,
+                controller = onlineController,
+                request = OnlinePlaybackBridge.PlayRequest(
+                    tracks, 0, source, OnlinePlaybackBridge.PlayMode.SEQUENTIAL,
+                ),
+                onNotice = { msg ->
+                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                },
+            )) {
+                is com.smartisan.music.online.OnlineResult.Error ->
+                    android.widget.Toast.makeText(context, r.reason, android.widget.Toast.LENGTH_LONG).show()
+                else -> Unit
+            }
+        }
+    }
+
     val list = rememberLazyListState()
     ImmersiveLocateEffect(list) {
         entries.indexOfFirst { it.mediaItem.mediaId == ImmersiveScrollBus.targetMediaId }
@@ -230,13 +273,26 @@ internal fun LovedSongsPage(
                                     LibraryPlayActions(
                                         !editMode,
                                         {
-                                            buildLovedSongsPlayRequest(entries)?.let {
-                                                browser.replaceQueueAndPlay(it.mediaItems, it.startIndex, keepShuffle = true)
-                                            }
+                                            buildLovedSongsPlayRequest(entries)?.let(::playLovedRequest)
                                         },
                                         {
-                                            buildLovedSongsShuffleRequest(entries)?.let {
-                                                browser.replaceQueueAndPlayShuffled(it.mediaItems)
+                                            buildLovedSongsShuffleRequest(entries)?.let { req ->
+                                                if (req.mediaItems.none { OnlinePlaybackBridge.isOnline(it.mediaId) }) {
+                                                    browser.replaceQueueAndPlayShuffled(req.mediaItems)
+                                                } else {
+                                                    // [V172·混合队列随机播放] 在线占位项先取流再整体随机
+                                                    scope.launch {
+                                                        val playable =
+                                                            OnlinePlaybackBridge.prepareMixedQueue(
+                                                                context, req.mediaItems, onlineTracksById,
+                                                            )
+                                                        if (playable.isEmpty()) {
+                                                            android.widget.Toast.makeText(context, "没有可播放的曲目", android.widget.Toast.LENGTH_SHORT).show()
+                                                        } else {
+                                                            browser.replaceQueueAndPlayShuffled(playable)
+                                                        }
+                                                    }
+                                                }
                                             }
                                         },
                                         containerColor = colorResource(R.color.surface_card),
@@ -308,9 +364,7 @@ internal fun LovedSongsPage(
                             onClick = {
                                 if (editMode) select(item.mediaId, item.mediaId !in selectedIds)
                                 else
-                                    buildLovedSongsPlayRequest(entries, item.mediaId)?.let {
-                                        browser.replaceQueueAndPlay(it.mediaItems, it.startIndex, keepShuffle = true)
-                                    }
+                                    buildLovedSongsPlayRequest(entries, item.mediaId)?.let(::playLovedRequest)
                             },
                             onMore = { onTrackMoreClick(item) },
                             onCheckboxBoundsChanged = { bounds ->

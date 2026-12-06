@@ -58,7 +58,10 @@ internal fun DownloadQualitySection() {
             SmartisanMenuTitleBar(title = stringResource(R.string.download_quality), onDismiss = { show = false })
             Column(
                 Modifier.fillMaxWidth()
-                    .cardTextureMonet(R.drawable.revone_global_dialog_shape_background)
+                    // [V174·弹窗地基] 与标准弹窗（SmartisanDeleteConfirmation/TrackInfoOverlay）一致：
+                    // 内容套 menu_dialog_background（灰底直角），与标题栏同色衔接。
+                    // 旧版用 revone_global_dialog_shape_background（白底圆角）→ 左右上角冒圆角、与标题栏断层。
+                    .cardTextureMonet(R.drawable.menu_dialog_background)
                     .padding(horizontal = dimensionResource(R.dimen.menu_dialog_horizontal_distance))
                     .padding(vertical = 12.dp),
             ) {
@@ -68,7 +71,10 @@ internal fun DownloadQualitySection() {
                 }
                 if (platforms.isNotEmpty()) {
                     BasicText("单独设置某平台（可选）", style = TextStyle(fontSize = 13.sp, color = colorResource(R.color.setting_item_summary_text_color)))
-                    platforms.forEach { src ->
+                    // [V177·卡片衔接] 多个平台项属于**同一张卡**：必须用 RowShape.at(index,count)
+                    // → 首项 Top(上圆下直)、中间 Middle(全直)、末项 Bottom(下圆上直)，相邻项之间直角衔接。
+                    // 旧代码每项都 Single（四角圆）→ 两项之间冒圆角，像两张互不相干的卡。
+                    platforms.forEachIndexed { index, src ->
                         var per by remember(src.sourceId) { mutableStateOf<Int?>(null) }
                         LaunchedEffect(src.sourceId) {
                             per = DownloadQualityStore.platformFlow(context, src.sourceId).firstOrNull()
@@ -77,7 +83,7 @@ internal fun DownloadQualitySection() {
                             title = R.string.download_quality,
                             value = (src.displayName + "：" + (per?.let { DownloadQualityStore.labels.getOrNull(it) } ?: "跟随全局")),
                             arrow = true,
-                            shape = RowShape.Single,
+                            shape = RowShape.at(index, platforms.size),
                             onClick = {
                                 // 循环切换：跟随全局 → 最高 → 高 → 中 → 省空间 → 跟随全局
                                 val next = when (per) { null -> 0; 0 -> 1; 1 -> 2; 2 -> 3; else -> null }
@@ -94,11 +100,14 @@ internal fun DownloadQualitySection() {
 @Composable
 private fun QualityChoices(current: Int, onSelect: (Int) -> Unit) {
     Column {
+        // [V177·卡片圆角] 整组档位是一张卡：首项 Top(上圆) / 中间 Middle(全直) / 末项 Bottom(下圆)。
+        // 旧代码每项都写死 mid（全直角）→ 整组没有外圈圆角，不成一张卡。
         DownloadQualityStore.labels.forEachIndexed { i, label ->
+            val shape = RowShape.at(i, DownloadQualityStore.labels.size)
             com.smartisan.music.ui.settings.ChoiceRowShell(
                 selected = current == i,
-                backgroundRes = R.drawable.group_list_item_bg_mid,
-                shadowRes = R.drawable.list_content_item_middle_shadow,
+                backgroundRes = shape.background,
+                shadowRes = shape.shadow,
                 onClick = { onSelect(i) },
             ) { _, _ ->
                 BasicText(label, modifier = Modifier.padding(start = 12.dp), style = TextStyle(fontSize = 14.sp, color = colorResource(R.color.setting_item_text_colorlist)))

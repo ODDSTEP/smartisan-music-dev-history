@@ -1,6 +1,7 @@
 package com.smartisan.music.effects
 
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.io.File
 
@@ -59,7 +60,8 @@ class V152ContractTest {
         val src = read("java/com/smartisan/music/online/ui/CollectionDetailPage.kt")
         assertTrue("须有加到下一首", src.contains("R.string.online_add_next"))
         assertTrue("须有更改收藏夹", src.contains("R.string.online_change_collection"))
-        assertTrue("须有取消收藏", src.contains("R.string.online_cancel_favorite"))
+        // [V174] 用户要求去掉「取消收藏」：8 项在 4 列网格正好 4+4 排满，不再落单。
+        assertFalse("须去掉取消收藏，避免菜单落单", src.contains("R.string.online_cancel_favorite"))
         assertTrue("须有查看UP主", src.contains("R.string.online_view_uploader"))
         val res = read("res/values/strings.xml")
         assertTrue("资源须声明 online_add_next", res.contains("name=\"online_add_next\""))

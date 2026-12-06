@@ -61,6 +61,7 @@ internal fun FavoriteManagerSheet(
     onDone: (message: String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current // [V173] 撤销历史落盘
     var collections by remember { mutableStateOf<List<OnlineCollection>>(emptyList()) }
     var checked by remember { mutableStateOf<Set<String>>(emptySet()) }
     var original by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -112,7 +113,35 @@ internal fun FavoriteManagerSheet(
                 scope.launch {
                     when (val r = source.setFavorite(track, add.toList(), del.toList())) {
                         is OnlineResult.Success -> {
-                            onDone("收藏已更新：+${add.size} / -${del.size}")
+                            // [V173] 记历史：加入/移出逐条记，撤销时反向操作
+                            val now = System.currentTimeMillis()
+                            add.forEachIndexed { i, fid ->
+                                com.smartisan.music.online.FavoriteHistoryStore.add(
+                                    ctx,
+                                    com.smartisan.music.online.FavoriteHistoryStore.Record(
+                                        id = now + i, type = com.smartisan.music.online.FavoriteHistoryStore.TYPE_FAVORITE,
+                                        sourceId = source.sourceId, timeMs = now + i,
+                                        collectionId = fid, collectionTitle = collections.firstOrNull { it.id == fid }?.title ?: "收藏夹",
+                                        trackId = track.id, trackTitle = track.title,
+                                        oldTitle = "", oldIntro = "", oldPrivacy = 1,
+                                        oldCollectionId = "", oldCollectionTitle = "", undone = false,
+                                    ),
+                                )
+                            }
+                            del.forEachIndexed { i, fid ->
+                                com.smartisan.music.online.FavoriteHistoryStore.add(
+                                    ctx,
+                                    com.smartisan.music.online.FavoriteHistoryStore.Record(
+                                        id = now + 1000 + i, type = com.smartisan.music.online.FavoriteHistoryStore.TYPE_UNFAVORITE,
+                                        sourceId = source.sourceId, timeMs = now + 1000 + i,
+                                        collectionId = fid, collectionTitle = collections.firstOrNull { it.id == fid }?.title ?: "收藏夹",
+                                        trackId = track.id, trackTitle = track.title,
+                                        oldTitle = "", oldIntro = "", oldPrivacy = 1,
+                                        oldCollectionId = "", oldCollectionTitle = "", undone = false,
+                                    ),
+                                )
+                            }
+                            onDone("收藏已更新：+${add.size} / -${del.size}（可在操作记录里撤销）")
                             onDismiss()
                         }
                         is OnlineResult.Error -> {

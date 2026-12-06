@@ -36,6 +36,16 @@ class NeteaseSource(private val context: Context) : OnlineSource {
         private const val TAG = "NeteaseSource"
         private const val BASE = "https://music.163.com"
         private const val CRED_KEY = "netease_cred"
+        // [V175·二维码风控] 网易对明文扫码接口按 UA + 会话 Cookie 风控：
+        // 默认移动端 UA 且无 Cookie 时返回登录页 HTML（日志里排查到"网易返回了网页而非数据"）。
+        // 社区通行做法（NeteaseCloudMusicApi / netease-mcp 等）：桌面浏览器 UA + os=pc;appver cookie。
+        private const val DESKTOP_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        private val QR_HEADERS = listOf(
+            "User-Agent: $DESKTOP_UA",
+            "Cookie: os=pc; appver=2.10.13",
+            "Accept: application/json, text/plain, */*",
+        )
     }
 
     private data class Cred(val cookie: String, val uid: String, val nickname: String, val avatar: String)
@@ -152,6 +162,7 @@ class NeteaseSource(private val context: Context) : OnlineSource {
         val resp = when (val r = OnlineHttpClient.get(
             "$BASE/login/qr/key?timestamp=${System.currentTimeMillis()}",
             referer = "$BASE/",
+            headers = QR_HEADERS, // [V175] 桌面 UA + os=pc cookie，避免被风控返回登录页 HTML
         )) {
             is OnlineResult.Success -> r.data
             is OnlineResult.Error -> return@withContext OnlineResult.Error(r.reason)
@@ -171,6 +182,7 @@ class NeteaseSource(private val context: Context) : OnlineSource {
         val resp = when (val r = OnlineHttpClient.get(
             "$BASE/login/qr/check?key=$key&timestamp=${System.currentTimeMillis()}",
             referer = "$BASE/",
+            headers = QR_HEADERS, // [V175] 同 key 接口，轮询也需桌面 UA + os=pc cookie
         )) {
             is OnlineResult.Success -> r.data
             is OnlineResult.Error -> return@withContext OnlineResult.Error(r.reason)
@@ -293,7 +305,7 @@ class NeteaseSource(private val context: Context) : OnlineSource {
     }
 
     // ---- 播放直链（EAPI /api/song/enhance/player/url/v1） ----
-    override suspend fun stream(track: OnlineTrack): OnlineResult<OnlineTrack> = withContext(Dispatchers.IO) {
+    override suspend fun stream(track: OnlineTrack, quality: Int): OnlineResult<OnlineTrack> = withContext(Dispatchers.IO) {
         val payload = JSONObject().apply {
             put("ids", JSONArray().put(track.id))
             put("level", "exhigh") // 极高音质，实际取决于账号权益
